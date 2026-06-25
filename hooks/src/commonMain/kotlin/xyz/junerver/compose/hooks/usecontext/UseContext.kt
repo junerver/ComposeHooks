@@ -24,9 +24,11 @@ interface ReactContext<T> {
 }
 
 /**
- * function to create a context object.
+ * Named implementation of [ReactContext], avoiding an anonymous object so the
+ * Compose compiler does not flag context creation as a @Composable invocation
+ * when it crosses a module boundary.
  */
-fun <T> createContextImpl(initialValue: T): ReactContext<T> = object : ReactContext<T> {
+internal class ReactContextImpl<T>(initialValue: T) : ReactContext<T> {
     override val LocalCtx = compositionLocalOf { initialValue }
 
     @Composable
@@ -37,6 +39,11 @@ fun <T> createContextImpl(initialValue: T): ReactContext<T> = object : ReactCont
         )
     }
 }
+
+/**
+ * function to create a context object.
+ */
+fun <T> createContextImpl(initialValue: T): ReactContext<T> = ReactContextImpl(initialValue)
 
 /**
  * A React-ish hook that returns the current value for that context.

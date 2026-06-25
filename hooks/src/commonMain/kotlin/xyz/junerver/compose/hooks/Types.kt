@@ -8,6 +8,10 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import kotlinx.coroutines.CoroutineScope
+import kotlin.reflect.KProperty
+import xyz.junerver.compose.hooks.useref.Ref as RefImpl
+import xyz.junerver.compose.hooks.useref.MutableRef as MutableRefImpl
+import xyz.junerver.compose.hooks.useref.observeAsStateImpl
 
 /*
   Description: Types
@@ -236,3 +240,21 @@ fun <T> toValue(state: State<T>) = state.value
 fun <T> toValue(value: T) = value
 
 fun <T> toValue(ref: Ref<T>) = ref.current
+
+//region Ref 委托运算符的根包重导出（forwarding wrappers）
+// 这些扩展必须存在于根包，以便消费者可以继续 `import xyz.junerver.compose.hooks.getValue/setValue`。
+// 实现转发到 useref 子包中的真正运算符。
+
+/** Root-package re-export of the [Ref] property-delegate getter. */
+operator fun <T> Ref<T>.getValue(thisObj: Any?, property: KProperty<*>): T = current
+
+/** Root-package re-export of the [MutableRef] property-delegate setter. */
+operator fun <T> MutableRef<T>.setValue(thisObj: Any?, property: KProperty<*>, value: T) {
+    this.current = value
+}
+//endregion
+
+//region observeAsState 根包重导出
+/** Root-package re-export of [Ref.observeAsState]. */
+@Composable
+fun <T> Ref<T>.observeAsState(): State<T> = observeAsStateImpl()

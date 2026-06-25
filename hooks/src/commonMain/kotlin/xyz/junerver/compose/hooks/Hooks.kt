@@ -1441,5 +1441,5 @@ fun useToggleVisible(isFirst: Boolean = true, content1: ComposeComponent, conten
     useToggleVisibleImpl(isFirst, content1, content2)
 
 @Composable
-fun <T> createContext(initialValue: T): ReactContext<T> = createContextImpl(initialValue)
+inline fun <T> createContext(initialValue: T): ReactContext<T> = createContextImpl(initialValue)
 //endregion
