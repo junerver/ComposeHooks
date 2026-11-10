@@ -202,6 +202,12 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().con
     }
 }
 
+// KspAATask 不是 KotlinCompilationTask，但通过 srcDir 同样消费 kspCommonMainKotlinMetadata
+// 的生成目录；不显式声明依赖会在特定任务组合下触发 Gradle 隐式依赖校验失败
+tasks.matching { it.name.startsWith("ksp") && it.name != "kspCommonMainKotlinMetadata" }.configureEach {
+    dependsOn("kspCommonMainKotlinMetadata")
+}
+
 // Configure KSP arguments
 ksp {
     arg("kotlinx.schema.withSchemaObject", "true")
