@@ -1,6 +1,6 @@
 package xyz.junerver.compose.hooks.useautoreset
 import xyz.junerver.compose.hooks.useeffect.useEffectImpl
-import xyz.junerver.compose.hooks.usestate.useStateImpl
+import xyz.junerver.compose.hooks.usestate._useStateImpl
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
@@ -38,7 +38,8 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun <T> useAutoResetImpl(default: T & Any, interval: Duration): MutableState<T & Any> {
-    val state = useStateImpl(default = default)
+    // T 在这里是未具体化的类型参数，useStateImpl 已改为 reified 分发，走装箱变体
+    val state = _useStateImpl(default = default)
     useEffectImpl(state, default, interval) {
         delay(interval)
         state.value = default

@@ -94,6 +94,23 @@ internal val ReduxContext by lazy {
  */
 @Composable
 fun ReduxProvider(store: Store, content: ComposeComponent) {
+    // 同一 alias 只能对应一个切片：两个未命名的同类型 reducer（默认 alias 都是 stateType.qualifiedName）
+    // 会让类型路由与 alias 路由静默指向后注册者，这里直接失败并提示改用 named()。
+    // alias 不同但 stateType 相同是允许的（这正是 named() 的用途），但基于类型的
+    // useSelector<T>() 会解析到最后注册的切片，建议此类场景一律用别名访问。
+    store.records
+        .groupBy { it.alias }
+        .filterValues { it.size > 1 }
+        .keys
+        .firstOrNull()
+        ?.let { duplicated ->
+            throw IllegalStateException(
+                "ReduxProvider: duplicate store alias \"$duplicated\". Two slices resolve to the same alias " +
+                    "(e.g. two unnamed reducers sharing one state type), which makes them indistinguishable. " +
+                    "Wrap each slice with named(\"...\") in createStore to give it a unique alias.",
+            )
+        }
+
     val stateMap: MutableMap<KClass<*>, Any> = useMap()
     val dispatchMap: MutableMap<KClass<*>, Dispatch<Any>> = useMap()
     val aliasMap: MutableMap<String, Pair<Any, Dispatch<Any>>> = useMap()

@@ -193,7 +193,12 @@ private class SseController<TParams, TEvent>(
                 null
             } else {
                 disposed = true
-                activeSession?.job.also { activeSession = null }
+                activeSession?.job.also {
+                    activeSession = null
+                    // 复位流式状态：finalizeSession 只在 activeSession 匹配时才 setStreaming(false)，
+                    // 先置空会让外部持有的 isStreaming State 永远停在 true。
+                    setStreaming(false)
+                }
             }
         }
         jobToCancel?.cancel()
@@ -271,8 +276,15 @@ fun <TParams, TEvent> useSse(
     controller.update(streamFn = streamFn, options = options)
 
     useEffect(options.ready, options.manual, *options.refreshDeps) {
-        if (!options.manual && options.ready) {
-            controller.send(options.defaultParams)
+        if (!options.manual) {
+            if (options.ready) {
+                controller.send(options.defaultParams)
+            } else {
+                // ready 变为 false 时主动断开进行中的流（对齐 useRequest 的 ready 语义）：
+                // 否则 token 失效等场景下旧流会一直推送到自然结束；ready 恢复 true 后上面的
+                // 分支会自动重连。
+                controller.cancel()
+            }
         }
     }
 

@@ -29,9 +29,15 @@ private class DebouncePlugin<TParams, TData : Any> : Plugin<TParams, TData>() {
         get() = { fetch: Fetch<TParams, TData>, useRequestOptions: UseRequestOptions<TParams, TData> ->
             var debounce: Debounce<*>? = null
             if (useRequestOptions.debounceOptions.wait > Duration.ZERO) {
+                // 链式包裹：若已有自定义插件门面，经由它分发；否则直接走 dispatch token 门控分发
+                val previousRun = fetch.run
                 val debounced = Debounce<DebouncedRequest<TParams?>>(
                     fn = { request ->
-                        fetch.runIfDispatchTokenCurrent(request.dispatchToken, request.params)
+                        if (previousRun === fetch.baseRunFacade) {
+                            fetch.runIfDispatchTokenCurrent(request.dispatchToken, request.params)
+                        } else {
+                            previousRun(request.params)
+                        }
                     },
                     scope = this,
                     useRequestOptions.debounceOptions,

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import xyz.junerver.compose.hooks.useredux.ReduxProvider
 import xyz.junerver.compose.hooks.useredux.combineStores
 import xyz.junerver.compose.hooks.useredux.createStore
@@ -187,5 +188,55 @@ class UseReduxIntegrationTest {
         waitForIdle()
         assertEquals(7, count)
         assertEquals(2, todoCount)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun duplicate_aliases_fail_fast_with_named_hint() {
+        // 两个未命名 reducer 共用 Int 状态类型：默认 alias 均为 "kotlin.Int"，
+        // 此前类型路由与 alias 路由会静默指向后注册者；现在必须 fail-fast
+        val plusReducer: (Int, IntegrationCounterAction) -> Int = { state, action ->
+            when (action) {
+                IntegrationCounterAction.Increment -> state + 1
+                IntegrationCounterAction.Decrement -> state - 1
+                is IntegrationCounterAction.Set -> action.value
+            }
+        }
+        val minusReducer: (Int, IntegrationCounterAction) -> Int = { state, action ->
+            when (action) {
+                IntegrationCounterAction.Increment -> state - 1
+                IntegrationCounterAction.Decrement -> state + 1
+                is IntegrationCounterAction.Set -> -action.value
+            }
+        }
+        val store = createStore { plusReducer with 0 } + createStore { minusReducer with 100 }
+
+        val error = kotlin.test.assertFailsWith<IllegalStateException> {
+            runComposeUiTest {
+                setContent { ReduxProvider(store) { } }
+            }
+        }
+
+        assertTrue(error.message!!.contains("duplicate store alias"))
+        assertTrue(error.message!!.contains("kotlin.Int"))
+        assertTrue(error.message!!.contains("named"))
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun named_same_type_slices_are_allowed() = runComposeUiTest {
+        // alias 不同、stateType 相同是合法场景（named() 的用途）
+        val store = createStore {
+            named("first") { integrationCounterReducer with 7 }
+            named("second") { integrationCounterReducer with 42 }
+        }
+        var composed = false
+
+        setContent {
+            ReduxProvider(store) { composed = true }
+        }
+
+        waitForIdle()
+        assertTrue(composed)
     }
 }

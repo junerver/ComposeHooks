@@ -22,10 +22,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import xyz.junerver.compose.hooks.usedebounce.Debounce
@@ -579,12 +582,16 @@ class FetchRaceTest {
             }
         }
         val fixture = createFixture(options = options, pluginImpls = arrayOf(lifecycle), requestFn = {
-            throw kotlinx.coroutines.CancellationException("request canceled")
+            // 真实取消：请求挂起等待，外部取消当前协程后以 CancellationException 结束。
+            // （直接抛 CancellationException 属于"requestFn 内部异常"，会按普通错误处理并触发 onError/retry。）
+            awaitCancellation()
         })
 
-        assertFailsWith<kotlinx.coroutines.CancellationException> {
-            fixture.fetch.runAsync("cancel")
-        }
+        // 在子协程中发起请求，等它进入挂起后真实取消
+        val requestJob = launch { fixture.fetch.runAsync("cancel") }
+        advanceUntilIdle()
+        assertTrue(requestJob.isActive)
+        requestJob.cancelAndJoin()
 
         assertFalse(fixture.loading.value)
         assertNull(fixture.error.value)

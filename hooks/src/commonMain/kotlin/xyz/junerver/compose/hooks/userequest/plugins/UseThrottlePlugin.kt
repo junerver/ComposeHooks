@@ -30,9 +30,16 @@ private class ThrottlePlugin<TParams, TData : Any> : Plugin<TParams, TData>() {
             initFetch(fetch, useRequestOptions)
             var throttle: Throttle<*>? = null
             if (useRequestOptions.throttleOptions.wait > Duration.ZERO) {
+                // 链式包裹：throttle 包裹先装的 debounce 门面（ahoks 语义），
+                // 避免直接覆盖导致防抖完全失效；未安装其他门面时保持原有 token 门控分发。
+                val previousRun = fetch.run
                 val throttled = Throttle<ThrottledRequest<TParams?>>(
                     fn = { request ->
-                        fetch.runIfDispatchTokenCurrent(request.dispatchToken, request.params)
+                        if (previousRun === fetch.baseRunFacade) {
+                            fetch.runIfDispatchTokenCurrent(request.dispatchToken, request.params)
+                        } else {
+                            previousRun(request.params)
+                        }
                     },
                     scope = this,
                     useRequestOptions.throttleOptions,

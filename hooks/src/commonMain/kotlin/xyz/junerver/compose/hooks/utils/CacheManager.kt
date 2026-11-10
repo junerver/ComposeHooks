@@ -29,8 +29,11 @@ import xyz.junerver.compose.hooks.userequest.utils.CachedData
 private typealias DataCache = Tuple2<CachedData<*>, Instant>
 
 internal object CacheManager : CoroutineScope {
+    // CoroutineScope 契约要求 context 稳定；此前 getter 每次访问都新建 SupervisorJob，
+    // 各处 launch 得到的是彼此无关的 Job，清理协程永远无法作为整体取消。
+    private val scopeJob = SupervisorJob()
     override val coroutineContext: CoroutineContext
-        get() = Dispatchers.Default + SupervisorJob()
+        get() = Dispatchers.Default + scopeJob
 
     private val cache = MutableStateFlow<Map<String, DataCache>>(emptyMap())
 

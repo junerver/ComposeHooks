@@ -723,4 +723,70 @@ class UseSseTest {
         waitForIdle()
         assertEquals(listOf("old" to null, "new" to null), finallyCalls.toList())
     }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun ready_false_cancels_active_stream_and_true_reconnects() = runComposeUiTest {
+        val readyState = mutableStateOf(true)
+        val events = AtomicInteger(0)
+        val finallyCalls = CopyOnWriteArrayList<String?>()
+        lateinit var holder: SseHolder<String, String>
+
+        setContent {
+            holder = useSse(
+                streamFn = { _: String ->
+                    flow {
+                        emit("e${events.incrementAndGet()}")
+                        awaitCancellation()
+                    }
+                },
+                optionsOf = {
+                    defaultParams = "p"
+                    ready = readyState.value
+                    onFinally = { params, _ -> finallyCalls += params }
+                },
+            )
+        }
+
+        waitForIdle()
+        assertTrue(waitForCondition { holder.isStreaming.value })
+        assertEquals(1, events.get())
+
+        // ready 翻转为 false 必须断开进行中的流（否则 token 失效后旧流会一直推到自然结束）
+        runOnIdle { readyState.value = false }
+        waitForIdle()
+        assertTrue(waitForCondition { !holder.isStreaming.value })
+        assertTrue(waitForCondition { finallyCalls.size == 1 })
+        assertEquals(1, events.get())
+
+        // ready 恢复 true 后自动重连
+        runOnIdle { readyState.value = true }
+        waitForIdle()
+        assertTrue(waitForCondition { holder.isStreaming.value })
+        assertTrue(waitForCondition { events.get() == 2 })
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun ready_false_before_mount_blocks_auto_start() = runComposeUiTest {
+        val started = AtomicInteger(0)
+
+        setContent {
+            useSse(
+                streamFn = { _: String ->
+                    flow {
+                        started.incrementAndGet()
+                        emit("e")
+                    }
+                },
+                optionsOf = {
+                    defaultParams = "p"
+                    ready = false
+                },
+            )
+        }
+
+        waitForIdle()
+        assertEquals(0, started.get())
+    }
 }

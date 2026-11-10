@@ -653,13 +653,13 @@ fun rememberKeyboard(): KeyboardHolder = useKeyboardImpl()
 
 //region useGetState
 @Composable
-fun <T> useGetState(default: T & Any): GetStateHolder<T & Any> = useGetStateImpl(default = default)
+inline fun <reified T> useGetState(default: T & Any): GetStateHolder<T & Any> = useGetStateImpl(default = default)
 
 @Composable
 fun <T> _useGetState(default: T): GetStateHolder<T> = _useGetStateImpl(default = default)
 
 @Composable
-fun <T> rememberGetState(default: T & Any) = useGetStateImpl(default = default)
+inline fun <reified T> rememberGetState(default: T & Any): GetStateHolder<T & Any> = useGetStateImpl(default = default)
 
 @Composable
 fun <T> _rememberGetState(default: T) = _useGetStateImpl(default = default)
@@ -771,7 +771,8 @@ fun rememberLong(default: Long = 0L) = useLongImpl(default)
 //endregion
 
 @Composable
-fun <T> rememberPersistent(key: String, defaultValue: T, forceUseMemory: Boolean = false) = usePersistentImpl(key, defaultValue, forceUseMemory)
+inline fun <reified T> rememberPersistent(key: String, defaultValue: T, forceUseMemory: Boolean = false): PersistentHolder<T> =
+    usePersistentImpl(key, defaultValue, forceUseMemory, kotlin.reflect.typeOf<T>())
 
 //region usePrevious
 @Composable
@@ -793,10 +794,10 @@ fun <S, A> rememberReducer(reducer: Reducer<S, A>, initialState: S, middlewares:
 fun <T> rememberRef(default: T) = useRef(default)
 
 @Composable
-fun <T> rememberResetState(default: T & Any) = useResetStateImpl(default)
+inline fun <reified T> rememberResetState(default: T & Any) = useResetStateImpl(default)
 
 @Composable
-fun <T> rememberState(default: T & Any) = useState(default)
+inline fun <reified T> rememberState(default: T & Any): MutableState<T & Any> = useState(default)
 
 @Composable
 fun <T> _rememberState(default: T) = _useState(default)
@@ -1372,7 +1373,7 @@ fun useNow(optionsOf: UseNowOptions.() -> Unit = {}) = useNowImpl(optionsOf)
 
 @Composable
 fun useDateFormat(
-    date: Instant = currentInstant,
+    date: Instant? = null,
     formatStr: String = "HH:mm:ss",
     optionsOf: UseDateFormatOptions.() -> Unit = {},
 ): State<String> = useDateFormatImpl(date, formatStr, optionsOf)
@@ -1425,7 +1426,7 @@ fun <T> useControllable(default: T & Any): ControllableHolder<T & Any> = useCont
 fun <T> _useControllable(default: T): ControllableHolder<T> = _useControllableImpl(default)
 
 @Composable
-fun <T> useResetState(default: T & Any): ResetStateHolder<T & Any> = useResetStateImpl(default)
+inline fun <reified T> useResetState(default: T & Any): ResetStateHolder<T & Any> = useResetStateImpl(default)
 
 @Composable
 fun useCounter(initialValue: Int = 0, optionsOf: UseCounterOptions.() -> Unit): CounterHolder =
@@ -1442,8 +1443,8 @@ fun <S, A> useReducer(
 ): ReducerHolder<S, A> = useReducerImpl(reducer, initialState, middlewares)
 
 @Composable
-fun <T> usePersistent(key: String, defaultValue: T, forceUseMemory: Boolean = false): PersistentHolder<T> =
-    usePersistentImpl(key, defaultValue, forceUseMemory)
+inline fun <reified T> usePersistent(key: String, defaultValue: T, forceUseMemory: Boolean = false): PersistentHolder<T> =
+    usePersistentImpl(key, defaultValue, forceUseMemory, kotlin.reflect.typeOf<T>())
 
 @Composable
 fun usePausableEffect(vararg deps: Any?, block: SuspendAsyncFn): PausableEffectHolder =
@@ -1485,7 +1486,7 @@ fun notifyDefaultPersistentObserver(key: String) = notifyDefaultPersistentObserv
 
 //region 基础 hook 的 useXxx 根包重导出（useState/useRef/useToggle/useContext）
 @Composable
-fun <T> useState(default: T & Any): MutableState<T & Any> = useStateImpl(default)
+inline fun <reified T> useState(default: T & Any): MutableState<T & Any> = useStateImpl(default)
 
 @Composable
 fun <T> useState(vararg keys: Any?, factory: () -> T): State<T> = useStateImpl(*keys, factory = factory)

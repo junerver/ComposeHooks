@@ -6,6 +6,7 @@ import kotlin.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
@@ -44,6 +45,9 @@ internal class LoadingDelayTimer {
         val job = scope.launch {
             delay(delayDuration)
             if (!scheduledTask.compareAndSet(task, null)) return@launch
+            // CAS 成功后仍需复查协程活性：cancel() 可能恰好在 CAS 与 block() 之间标记取消，
+            // 否则 loading=true 会在取消之后落地，导致 loading 永久卡住。
+            if (!isActive) return@launch
             block()
         }
         task.job = job

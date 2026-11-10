@@ -129,7 +129,12 @@ internal val InternalMemoryPersistentContext by lazy {
  */
 @Suppress("UNCHECKED_CAST")
 @Composable
-fun <T> usePersistentImpl(key: String, defaultValue: T, forceUseMemory: Boolean = false): PersistentHolder<T> {
+fun <T> usePersistentImpl(
+    key: String,
+    defaultValue: T,
+    forceUseMemory: Boolean = false,
+    valueType: kotlin.reflect.KType? = null,
+): PersistentHolder<T> {
     val (get, set, clear) = useContextImpl(context = if (forceUseMemory) InternalMemoryPersistentContext else PersistentContext)
     val latestKey = useLatestRefImpl(key)
     val latestDefaultValue = useLatestRefImpl(defaultValue)
@@ -141,6 +146,7 @@ fun <T> usePersistentImpl(key: String, defaultValue: T, forceUseMemory: Boolean 
             get = latestGet.current,
             key = latestKey.current,
             defaultValue = latestDefaultValue.current,
+            valueType = valueType,
         )
     }
     val initialValue = useCreationImpl(factory = getValue).current
@@ -177,12 +183,23 @@ fun <T> usePersistentImpl(key: String, defaultValue: T, forceUseMemory: Boolean 
 private object NullPersistentDefault
 
 @Suppress("UNCHECKED_CAST")
-private fun <T> getPersistentValueOrDefault(get: PersistentGet, key: String, defaultValue: T): T =
+private fun <T> getPersistentValueOrDefault(
+    get: PersistentGet,
+    key: String,
+    defaultValue: T,
+    valueType: kotlin.reflect.KType? = null,
+): T =
     try {
         val backendDefault = defaultValue ?: NullPersistentDefault
         val storedValue = get(key, backendDefault)
         when {
             storedValue === NullPersistentDefault -> defaultValue
+            // 防御性类型校验：unchecked cast 不会在这里抛异常，后端返回不兼容类型的值
+            // （如同一 key 被不同类型 holder 复用）会以 State<T> 的名义存入状态，
+            // 在使用点才抛 ClassCastException。按声明的静态类型（T）拦截并回退默认值；
+            // 泛型父类型（如 T=Number，存取 Int/Double 子类型）不受影响。
+            valueType != null &&
+                (valueType.classifier as? kotlin.reflect.KClass<*>)?.isInstance(storedValue) == false -> defaultValue
             else -> storedValue as T
         }
     } catch (_: Exception) {

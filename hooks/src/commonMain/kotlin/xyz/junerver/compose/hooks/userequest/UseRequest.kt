@@ -222,8 +222,9 @@ private fun <TParams, TData : Any> useRequestPluginsImpl(
             }
         }
         pluginsRef = plugins.copyOf()
-        fetch.run = fetch::_run
-        fetch.runAsync = fetch::_runAsync
+        // 重置为稳定的基础门面，插件会在此之上重新链式包裹
+        fetch.run = fetch.baseRunFacade
+        fetch.runAsync = fetch.baseRunAsyncFacade
         if (!pluginsInitialized) {
             fetch.fetchState = plugins.mapNotNull {
                 it.onInit?.invoke(options)

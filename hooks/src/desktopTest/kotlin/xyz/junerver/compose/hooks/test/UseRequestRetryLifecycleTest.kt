@@ -165,32 +165,39 @@ class UseRequestRetryLifecycleTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
-    fun cancellationExceptionDoesNotScheduleRetry() = runComposeUiTest {
+    fun requestFnCancellationExceptionIsRetriedAsError() = runComposeUiTest {
+        // requestFn 内部抛出的 CancellationException（如 withTimeout 的 TimeoutCancellationException）
+        // 并不代表 Fetch 协程被真实取消，应按普通错误走 onError/retry 流程；
+        // 真正的外部取消（holder.cancel()/卸载）仍走取消路径（见 holderCancelInvalidatesPendingRetry）。
         val calls = AtomicInteger(0)
+        val errors = CopyOnWriteArrayList<Throwable>()
         lateinit var holder: RequestHolder<String, Int>
         setContent {
             holder = useRequest(
                 requestFn = { _: String ->
                     calls.incrementAndGet()
-                    throw CancellationException("cancel request")
+                    if (calls.get() < 3) throw CancellationException("simulated timeout")
+                    42
                 },
                 optionsOf = {
                     manual = true
                     retryCount = -1
                     retryInterval = 20.milliseconds
-                    onError = { _, _ -> }
+                    onError = { e, _ -> errors += e }
                 },
             )
-            Text("calls=${calls.get()} loading=${holder.isLoading.value}")
+            Text("calls=${calls.get()} data=${holder.data.value}")
         }
 
         waitForIdle()
-        runOnIdle { holder.request("cancel") }
-        waitForIdle()
-        val retried = waitForCondition(maxAttempts = 20, delayMs = 10) { calls.get() > 1 }
+        runOnIdle { holder.request("timeout") }
+        val completed = waitForCondition(maxAttempts = 40, delayMs = 20) {
+            calls.get() >= 3 && holder.data.value == 42
+        }
+        runOnIdle { holder.cancel() }
 
-        assertFalse(retried)
-        assertEquals(1, calls.get())
+        assertTrue(completed, "requestFn 内部抛出的 CancellationException 应被当作错误并重试")
+        assertEquals(2, errors.size)
         assertFalse(holder.isLoading.value)
         runOnIdle { holder.cancel() }
     }

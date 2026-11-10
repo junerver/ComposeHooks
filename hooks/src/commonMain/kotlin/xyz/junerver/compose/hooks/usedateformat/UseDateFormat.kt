@@ -333,15 +333,13 @@ internal fun normalizeDate(date: DateLike, timeZone: TimeZone = TimeZone.current
     is Instant -> date.toLocalDateTime(timeZone)
     is Long -> date.toLocalDateTime(timeZone)
     is String -> {
-        try {
-            LocalDateTime.parse(date)
-        } catch (_: Exception) {
-            try {
-                LocalDateTime.parse("${date}T00:00:00")
-            } catch (_: Exception) {
-                currentInstant.toLocalDateTime(timeZone)
-            }
-        }
+        // 依次尝试：标准 LocalDateTime、date-only、含 Z/偏移的 ISO-8601 Instant；
+        // 全部失败才回退当前时间。此前带时区的合法串（如 "2023-12-25T14:30:00Z"）
+        // 会被静默替换为当前时间，错误输出比抛异常更难排查。
+        runCatching { LocalDateTime.parse(date) }
+            .recoverCatching { LocalDateTime.parse("${date}T00:00:00") }
+            .recoverCatching { Instant.parse(date).toLocalDateTime(timeZone) }
+            .getOrElse { currentInstant.toLocalDateTime(timeZone) }
     }
 
     null -> currentInstant.toLocalDateTime(timeZone)
@@ -585,8 +583,8 @@ private fun getTimezoneString(
  * in UTC. The Instant will be converted to LocalDateTime using the system's default timezone
  * before formatting.
  *
- * @param date The Instant object to format. Defaults to current system time.
- *             Instant represents a moment in time in UTC timezone.
+ * @param date The Instant object to format. Defaults to null, in which case the current system
+ *             time is captured once at first composition (不会随重组刷新；需要实时时钟请配合 [xyz.junerver.compose.hooks.useNow]）。
  * @param formatStr The format string with tokens (default: "HH:mm:ss")
  *                  Supports all standard format tokens like YYYY, MM, DD, HH, mm, ss, etc.
  * @param optionsOf Configuration options for formatting behavior
@@ -596,7 +594,7 @@ private fun getTimezoneString(
  */
 @Composable
 fun useDateFormatImpl(
-    date: Instant = currentInstant,
+    date: Instant? = null,
     formatStr: String = "HH:mm:ss",
     optionsOf: UseDateFormatOptions.() -> Unit = {},
 ): State<String> = useDateFormatCore(date, formatStr, optionsOf)

@@ -65,6 +65,31 @@ class UseMemoizedFnTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
+    fun invocations_evaluate_the_latest_fn_after_recomposition() = runComposeUiTest {
+        val factor = mutableStateOf(2)
+        lateinit var memoized: DeepRecursiveFunction<Int, Int>
+
+        setContent {
+            // 每次重组捕获当时的 factor 值，模拟组合参数变化生成的新闭包
+            val captured = factor.value
+            memoized = useMemoizedFn { x: Int -> x * captured }
+            Text("factor=${factor.value}")
+        }
+
+        waitForIdle()
+        assertEquals(6, runBlocking { memoized(3) })
+
+        runOnIdle { factor.value = 10 }
+        waitForIdle()
+
+        // 新参数必须由最新的 fn 求值：此前 stale closure 会永远使用首次组合的闭包（5*2=10）
+        assertEquals(50, runBlocking { memoized(5) })
+        // 已求值参数命中缓存，memoization 语义保持
+        assertEquals(6, runBlocking { memoized(3) })
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
     fun use_and_remember_entries_keep_function_identity_and_cache() = runComposeUiTest {
         val render = mutableStateOf(0)
         var useCalls = 0

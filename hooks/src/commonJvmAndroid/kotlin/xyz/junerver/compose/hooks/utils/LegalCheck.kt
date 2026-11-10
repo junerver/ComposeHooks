@@ -37,8 +37,15 @@ internal fun checkIsLegalParameters(fn: KFunction<*>, vararg params: Any?) {
     for (i in realFnParams.indices) {
         // 函数的参数类型
         val fnParamType = realFnParams[i].type
-        // 实际传入的参数
-        val realParamType = params[i]?.javaClass?.kotlin?.createType()!!
+        // 实际传入的参数；null 无法反射出运行时类型，仅校验形参是否可空（KFunction.call 本身接受 null）
+        val realParam = params[i]
+        if (realParam == null) {
+            require(fnParamType.isMarkedNullable) {
+                "Parameter at index $i is not nullable but got null. Expected: $fnParamType"
+            }
+            continue
+        }
+        val realParamType = realParam.javaClass.kotlin.createType()
         require(
             fnParamType.toString() == realParamType.toString() ||
                 realParamType.isSubtypeOf(fnParamType),

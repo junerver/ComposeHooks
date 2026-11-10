@@ -19,7 +19,9 @@ import xyz.junerver.compose.hooks.usestate.useStateImpl
 */
 
 @Composable
-fun <T> useGetStateImpl(default: T & Any): GetStateHolder<T & Any> {
+inline fun <reified T> useGetStateImpl(default: T & Any): GetStateHolder<T & Any> {
+    // 与 useStateImpl 相同：按声明类型分发，宽类型（如 T=Number）不落入原始状态特化，
+    // 避免 setter 运行时 ClassCastException
     val state = useStateImpl(default)
     return remember {
         GetStateHolder(

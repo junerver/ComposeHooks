@@ -262,7 +262,9 @@ fun <T> Ref<T>.observeAsState(): State<T> = observeAsStateImpl()
 @Suppress("PropertyName")
 sealed class SelectionMode<KEY> {
     class SingleSelect<KEY>(private val defaultSelectKey: KEY? = null) : SelectionMode<KEY>() {
-        override fun getInitialSelected(key: KEY): Boolean = defaultSelectKey == key
+        // null 是"未指定默认选中项"的哨兵值，不能与可空 KEY 的 null 元素相等，
+        // 否则可空 key 场景下 null 键条目会被默认选中（与 MultiSelect 行为不一致）。
+        override fun getInitialSelected(key: KEY): Boolean = defaultSelectKey != null && defaultSelectKey == key
     }
 
     class MultiSelect<KEY>(private val defaultSelectKeys: Set<KEY>? = null) : SelectionMode<KEY>() {

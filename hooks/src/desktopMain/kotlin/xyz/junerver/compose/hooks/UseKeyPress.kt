@@ -145,4 +145,15 @@ object KeyPressDelegate {
         }
         return false
     }
+
+    /**
+     * 清空所有按键状态。
+     *
+     * 窗口在按键按住期间失去焦点（Alt-Tab、系统对话框、多窗口切换）时 KeyUp 永远不会送达，
+     * 残留的"幽灵键"会导致后续误触发组合键（如残留 Ctrl 后单按 S 触发 Ctrl+S），
+     * 或让 [useKeyPressExact] 的精确集合匹配永久失效。应在窗口失焦时调用本函数。
+     */
+    fun clear() {
+        keyPress.clear()
+    }
 }

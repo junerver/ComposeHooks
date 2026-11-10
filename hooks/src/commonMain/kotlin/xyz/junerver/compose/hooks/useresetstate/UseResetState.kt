@@ -57,14 +57,13 @@ import androidx.compose.runtime.remember
  * ```
  */
 @Composable
-fun <T> useResetStateImpl(default: T & Any): ResetStateHolder<T & Any> {
+inline fun <reified T> useResetStateImpl(default: T & Any): ResetStateHolder<T & Any> {
     val (state, setState, getState) = useGetStateImpl(default)
     val defaultRef = useLatestRefImpl(default)
 
-    fun reset() {
-        setState(defaultRef.current)
-    }
-    return remember { ResetStateHolder(state, setState, getState, ::reset) }
+    // inline 函数内不能声明局部函数，用 lambda 构造 reset
+    val reset: () -> Unit = { setState(defaultRef.current) }
+    return remember { ResetStateHolder(state, setState, getState, reset) }
 }
 
 /**

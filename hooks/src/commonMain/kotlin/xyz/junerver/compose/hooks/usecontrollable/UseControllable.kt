@@ -8,7 +8,6 @@ import xyz.junerver.compose.hooks.GetValueFn
 import xyz.junerver.compose.hooks.SetValueFn
 import xyz.junerver.compose.hooks.left
 import xyz.junerver.compose.hooks.usegetstate._useGetStateImpl
-import xyz.junerver.compose.hooks.usegetstate.useGetStateImpl
 
 /*
   Description:
@@ -20,7 +19,8 @@ import xyz.junerver.compose.hooks.usegetstate.useGetStateImpl
 
 @Composable
 fun <T> useControllableImpl(default: T & Any): ControllableHolder<T & Any> {
-    val (state, setState, getState) = useGetStateImpl(default)
+    // T 在这里是未具体化的类型参数，useGetStateImpl 已改为 reified 分发，走装箱变体
+    val (state, setState, getState) = _useGetStateImpl(default)
     return remember(state, setState, getState) {
         ControllableHolder(state, setState.left(), getState)
     }

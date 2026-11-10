@@ -154,7 +154,11 @@ private fun getTargetValue(value: Int, options: UseCounterOptions): Int = getTar
 
 private fun getTargetValue(value: Long, options: UseCounterOptions): Int {
     val (min, max) = options
-    return value.coerceIn(min.toLong(), max.toLong()).toInt()
+    // coerceIn 在 min > max 时会抛 IllegalArgumentException；交叉边界虽属误用，
+    // 也不该让整个组件树在组合期崩溃，这里按先下界后上界收敛。
+    val lowerBound = minOf(min, max).toLong()
+    val upperBound = maxOf(min, max).toLong()
+    return value.coerceIn(lowerBound, upperBound).toInt()
 }
 
 /**

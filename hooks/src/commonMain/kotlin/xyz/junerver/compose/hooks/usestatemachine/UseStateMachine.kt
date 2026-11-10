@@ -134,7 +134,8 @@ fun <S : Any, E, CTX> useStateMachineImpl(machineGraph: Ref<MachineGraph<S, E, C
         "must call `createMachine` first, and must call `initial`"
     }
     val (contextState, setContextState, _) = _useGetStateImpl(machineGraph.current.context)
-    val (currentState, setState, _) = useGetStateImpl(machineGraph.current.initialState)
+    // S 是未具体化的类型参数，useGetStateImpl 已改为 reified 分发，走装箱变体
+    val (currentState, setState, _) = _useGetStateImpl(machineGraph.current.initialState)
     val (_, setUndoState, resetUndoState, undo, _, _, _) = useUndoImpl(machineGraph.current.initialState)
 
     val (runAction, cancelAction, _) = useCancelableAsyncImpl()

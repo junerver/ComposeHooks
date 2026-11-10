@@ -8,7 +8,6 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
-import kotlin.reflect.KClass
 import xyz.junerver.compose.hooks.useref.Ref
 import xyz.junerver.compose.hooks.usestate._useStateImpl
 import xyz.junerver.compose.hooks.usecontext.createContextImpl
@@ -234,7 +233,9 @@ class FormScope private constructor(
     fun <T : Any> FormItemWithState(name: String, vararg validators: Validator, content: @Composable (FormItemState<T>) -> Unit) {
         val fieldState = _useStateImpl<T?>(default = null)
         val (validate, _, set) = useBoolean()
-        val errMsg = useMap<KClass<*>, String>()
+        // key 为校验器下标：同一字段可以有多个同类型校验器（如两个 Regex），
+        // 按 KClass 去重会丢掉除最后一条之外的失败消息。
+        val errMsg = useMap<Int, String>()
         val currentFormRef: FormRef = formRefRef.current
         val currentName = useLatestRef(name)
 
@@ -269,12 +270,16 @@ class FormScope private constructor(
 
         val validatorSnapshot = validators.toList()
         useEffect(fieldState, name, validatorSnapshot) {
-            val nextErrors = linkedMapOf<KClass<*>, String>()
+            val nextErrors = linkedMapOf<Int, String>()
+            var validatorIndex = 0
 
-            fun Validator.pass(): Boolean = true
+            fun Validator.pass(): Boolean {
+                validatorIndex++
+                return true
+            }
 
             fun Validator.fail(): Boolean {
-                nextErrors[this::class] = this.message
+                nextErrors[validatorIndex++] = this.message
                 return false
             }
 

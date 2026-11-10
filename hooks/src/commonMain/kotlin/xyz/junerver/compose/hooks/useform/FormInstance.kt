@@ -202,7 +202,12 @@ class FormInstance {
         ref.resetFieldValues().then {
             setFieldsValue(value)
         }
-        // Update initial values for dirty tracking
+        // Update initial values for dirty tracking.
+        // 未出现在 [value] 中的字段 initial value 需要一并归位（回到 null 基线），
+        // 否则上一次 resetFields(map) 写入的 initial value 残留，刚重置完的表单会立刻再次变 dirty。
+        (ref.fieldNames() - value.keys).forEach { name ->
+            ref.setInitialValue(name, null)
+        }
         value.forEach { (name, v) ->
             ref.setInitialValue(name, v)
         }

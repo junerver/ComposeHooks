@@ -33,8 +33,10 @@ data class UseSseOptions<TParams, TEvent> internal constructor(
 
     /**
      * Whether the stream is ready to start.
-     * When false, the auto-start is blocked until it becomes true.
-     * Useful for conditional streaming (e.g., wait for auth token).
+     * When false, the auto-start is blocked until it becomes true;
+     * flipping it to false **while a stream is active also cancels that stream**
+     * (and it restarts automatically once ready becomes true again).
+     * Useful for conditional streaming (e.g., wait for auth token, stop when it expires).
      */
     var ready: Boolean = true,
 

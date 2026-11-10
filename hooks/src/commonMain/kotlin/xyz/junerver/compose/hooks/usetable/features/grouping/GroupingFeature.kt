@@ -9,7 +9,12 @@ import xyz.junerver.compose.hooks.usetable.state.TableState
 
 class GroupingFeature<T> : TableFeature<T> {
     override val featureId = "grouping"
-    override val priority = 250
+
+    /**
+     * 分组必须先于排序执行（规范顺序：过滤 -> 分组 -> 排序 -> 展开），
+     * 这样排序作用于分组后的顶层行（组头）并能递归排序组内叶子行。
+     */
+    override val priority = 150
 
     @Composable
     override fun initState(instance: TableInstance<T>) {

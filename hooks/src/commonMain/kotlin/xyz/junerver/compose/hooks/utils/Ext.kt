@@ -15,7 +15,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
 import kotlinx.datetime.format.FormatStringsInDatetimeFormats
 import kotlinx.datetime.format.byUnicodePattern
-import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.toLocalDateTime as toLocalDateTimeKx
 import xyz.junerver.compose.hooks.useref.Ref
 import xyz.junerver.compose.hooks.useref.observeAsStateImpl
 import xyz.junerver.compose.hooks.useEffect
@@ -62,7 +62,10 @@ private val PHONE_REGEX = Regex("(\\+\\d+\\-?)?(\\d{3,4}\\-?)?\\d{7,8}$")
  * @param timeZone The timezone to use for conversion (defaults to system timezone)
  * @return A [LocalDateTime] representation of this [Instant] in the specified timezone
  */
-internal fun Instant.toLocalDateTime(timeZone: TimeZone = TimeZone.currentSystemDefault()) = toLocalDateTime(timeZone)
+// 用 import alias 显式指向 kotlinx 版本：此扩展与 kotlinx.datetime.toLocalDateTime 同签名，
+// 函数体内裸调用一旦 import 被移除会静默解析到自身，形成无限递归；
+// alias 被移除时是编译错误而非运行时 StackOverflow。
+internal fun Instant.toLocalDateTime(timeZone: TimeZone = TimeZone.currentSystemDefault()): LocalDateTime = toLocalDateTimeKx(timeZone)
 
 /**
  * Converts a timestamp to a LocalDateTime in the specified timezone.

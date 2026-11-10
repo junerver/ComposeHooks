@@ -5,7 +5,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.round
+import kotlin.math.roundToLong
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -206,10 +206,12 @@ fun formatTimeAgo(from: Instant, options: FormatTimeAgoOptions = FormatTimeAgoOp
     val value = absDiff.toDouble() / unit.value
 
     // Process value according to rounding method
+    // 注意：kotlin.math.round 是"平局取偶"（rint 语义），与参考实现（JS Math.round，平局远离零/向上）不一致，
+    // 恰好 0.5 个单位时会输出 "0 minutes ago"，这里改用 roundToLong（平局向正无穷）。
     val roundedValue = when (options.rounding) {
         "floor" -> floor(value).toLong()
         "ceil" -> ceil(value).toLong()
-        else -> round(value).toLong()
+        else -> value.roundToLong()
     }
 
     // Get unit string

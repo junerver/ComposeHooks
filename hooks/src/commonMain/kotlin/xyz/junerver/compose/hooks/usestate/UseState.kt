@@ -75,11 +75,15 @@ import xyz.junerver.compose.hooks.annotation.ExperimentalComputed
  */
 @Suppress("UNCHECKED_CAST")
 @Composable
-fun <T> useStateImpl(default: T & Any): MutableState<T & Any> = when (default) {
-    is Int -> useIntImpl(default)
-    is Float -> useFloatImpl(default)
-    is Double -> useDoubleImpl(default)
-    is Long -> useLongImpl(default)
+inline fun <reified T> useStateImpl(default: T & Any): MutableState<T & Any> = when (T::class) {
+    Int::class -> useIntImpl(default as Int)
+    Long::class -> useLongImpl(default as Long)
+    Float::class -> useFloatImpl(default as Float)
+    Double::class -> useDoubleImpl(default as Double)
+    // 按“声明的静态类型”而非 default 的运行时类型分发：
+    // 此前 `useState<Number>(5)` 会按运行时 Int 分发到 MutableIntState，
+    // 之后 `state.value = 2.5`（Double 也是 Number）在运行时抛 ClassCastException。
+    // 只有 T 恰好是原始类型本身时才走特化路径，宽类型一律装箱。
     else -> _useStateImpl(default)
 } as MutableState<T & Any>
 

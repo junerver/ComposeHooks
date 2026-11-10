@@ -12,6 +12,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
@@ -112,10 +114,16 @@ class Fetch<TParams, TData : Any>(private val options: UseRequestOptions<TParams
     /**
      * 由于js非常灵活，可以动态的替换实例的方法，这一点在kotlin时无法完成的，所以我们通过
      * 实例属性来达成这一效果，所有的原始方法通过`_`前缀来标识，对外方法通过属性来达成。
+     *
+     * 门面替换采用链式包裹（如 throttle 包裹 debounce）：每个插件先捕获当前门面再覆盖，
+     * 定时器触发时经由捕获的门面分发，避免后装插件直接吞掉先装插件的门面。
+     * [baseRunFacade]/[baseRunAsyncFacade] 是链条的终点，用引用相等判断是否已到基底。
      */
-    var runAsync: SuspendVoidFunction<TParams?> = ::_runAsync
+    internal val baseRunFacade: VoidFunction<TParams?> = ::_run
+    internal val baseRunAsyncFacade: SuspendVoidFunction<TParams?> = ::_runAsync
+    var runAsync: SuspendVoidFunction<TParams?> = baseRunAsyncFacade
     val originRunAsync: KFunction<Any> = ::_runAsync
-    var run: VoidFunction<TParams?> = ::_run
+    var run: VoidFunction<TParams?> = baseRunFacade
     val originRun: KFunction<Any> = ::_run
 
     private fun commitState(map: Map<String, Any?>) {
@@ -189,6 +197,9 @@ class Fetch<TParams, TData : Any>(private val options: UseRequestOptions<TParams
         val lifecycleSnapshot = pluginImpls
         val requestFnSnapshot = requestFn
         if (resolvedParams == null) {
+            // 注意（与 ahooks 的差异）：手动模式既未传参也未配置 defaultParams 时，
+            // 本库除了报错还会**清空已有 data**（ahooks 会以空参继续调用 service）。
+            // 需要空参请求请使用 noneParams {} 包装 requestFn。
             val error = IllegalStateException("useRequest: params is null and defaultParams is null")
             val requestGeneration = beginTransition(
                 mapOf(
@@ -285,7 +296,10 @@ class Fetch<TParams, TData : Any>(private val options: UseRequestOptions<TParams
                 runPluginHandler(Methods.OnSuccess(result, resolvedParams), lifecycleSnapshot)
             }
         } catch (error: Throwable) {
-            if (error is CancellationException) {
+            // 仅当当前协程确实已被取消（外部 cancel()/卸载）才按取消处理；
+            // requestFn 内部抛出的 CancellationException（如 withTimeout 的 TimeoutCancellationException）
+            // 视为普通错误，走 onError/retry 流程。
+            if (error is CancellationException && !currentCoroutineContext().isActive) {
                 invalidateCanceledTransition(requestGeneration)
                 throw error
             }
@@ -387,24 +401,31 @@ class Fetch<TParams, TData : Any>(private val options: UseRequestOptions<TParams
     }
 
     /**
-     * 取消请求
+     * 取消请求。
+     *
+     * 注意（与 ahooks 的差异）：本库的 cancel 在停止请求的同时会**清除 error 状态**，
+     * 适用于"停止轮询并重置 UI"的场景。若需在取消后保留错误信息，
+     * 请在调用 cancel 前自行快照 [errorState]。
      */
     override fun cancel() {
         cancelRequestLifecycle(clearError = true)
     }
 
     /**
-     * 刷新请求
+     * 刷新请求：使用最近一次的参数重新发起。
+     *
+     * 经由 [run] 门面分发（与 ahooks 一致）：配置了 debounce/throttle 插件时，
+     * refresh 同样会被防抖/节流；插件内部的轮询、refreshDeps 刷新也走同一门面。
      */
     override fun refresh() {
-        this.fetchState.params?.let { this._run(it) }
+        this.fetchState.params?.let { this.run(it) }
     }
 
     /**
-     * 异步刷新
+     * 异步刷新，语义同 [refresh]（经由 [runAsync] 门面分发，配置 debounce/throttle 时同样生效）。
      */
     override suspend fun refreshAsync() {
-        this.fetchState.params?.let { this._runAsync(it) }
+        this.fetchState.params?.let { this.runAsync(it) }
     }
 
     /**

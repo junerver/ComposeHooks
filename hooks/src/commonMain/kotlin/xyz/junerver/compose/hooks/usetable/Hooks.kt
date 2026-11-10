@@ -3,6 +3,7 @@
 package xyz.junerver.compose.hooks.usetable
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
@@ -73,6 +74,27 @@ class TableOptions<T> {
 
 private val defaultTableRowId: (Any?, Int) -> String = { _, index -> index.toString() }
 
+/** 递归收集叶子行（无子行）的 id，用于全选。 */
+private fun <T> collectLeafRowIds(rows: List<Row<T>>, out: MutableSet<String>) {
+    for (row in rows) {
+        if (row.subRows.isEmpty()) {
+            out.add(row.id)
+        } else {
+            collectLeafRowIds(row.subRows, out)
+        }
+    }
+}
+
+/** 递归收集拥有子行的行（如分组表头）的 id，用于展开全部。 */
+private fun <T> collectParentRowIds(rows: List<Row<T>>, out: MutableSet<String>) {
+    for (row in rows) {
+        if (row.subRows.isNotEmpty()) {
+            out.add(row.id)
+            collectParentRowIds(row.subRows, out)
+        }
+    }
+}
+
 @Suppress("UNCHECKED_CAST")
 private fun <T> defaultTableRowId(): (T, Int) -> String = defaultTableRowId as (T, Int) -> String
 
@@ -138,9 +160,7 @@ fun <T> useTable(
         optionsOf()
     }
     
-    val dataRef = useLatestRef(data)
     val columnsRef = useLatestRef(columns)
-    val optionsRef = useLatestRef(options)
     
     // Initialize state
     val (tableState, setTableState) = useStateImpl(
@@ -173,6 +193,33 @@ fun <T> useTable(
         }
     }
     
+    // Create core rows
+    val getRowId = options.getRowId
+    val coreRows = remember(data, getRowId) {
+        data.mapIndexed { index, item ->
+            Row(
+                id = getRowId(item, index),
+                original = item,
+                index = index,
+            )
+        }
+    }
+
+    // Execute pipeline (filtering, sorting, etc.)
+    // 注意：expansion 状态也必须参与记忆化，否则 toggleRowExpanded 后行模型不会重算。
+    val processedRows = remember(
+        coreRows, tableState.sorting, tableState.filtering, tableState.grouping, tableState.expanded, columns, featuresList
+    ) {
+        val pipeline = RowModelPipeline(featuresList)
+        kotlin.runCatching {
+            pipeline.execute(coreRows, tableState, columns)
+        }.getOrElse { error ->
+            println("useTable: row model pipeline failed, falling back to unprocessed rows: $error")
+            coreRows
+        }
+    }
+    val processedRowsRef = useLatestRef(processedRows)
+
     // Wire up Sorting API
     instance.setSorting = { sorting: List<SortDescriptor> ->
         setTableState(tableStateRef.current.copy(sorting = SortingState(sorting)))
@@ -237,10 +284,12 @@ fun <T> useTable(
         setTableState(currentState.copy(rowSelection = RowSelectionState(newSelection)))
     }
     instance.toggleAllRowsSelection = { selected: Boolean? ->
-        val currentData = dataRef.current
-        val currentOptions = optionsRef.current
+        // 基于管线处理后的行模型（已应用过滤/分组）收集叶子行 id，
+        // 避免全选把被过滤掉的行也选中。
         val newSelection = if (selected == true) {
-            currentData.indices.map { currentOptions.getRowId(currentData[it], it) }.toSet()
+            buildSet {
+                collectLeafRowIds(processedRowsRef.current, this)
+            }
         } else {
             emptySet()
         }
@@ -262,10 +311,12 @@ fun <T> useTable(
         setTableState(currentState.copy(expanded = ExpandedState(newExpanded)))
     }
     instance.expandAll = {
-        val currentData = dataRef.current
-        val currentOptions = optionsRef.current
-        val allRowIds = currentData.indices.map { currentOptions.getRowId(currentData[it], it) }
-        val newExpanded = allRowIds.associateWith { true }
+        // 只展开真正拥有子行的行（分组表头），且必须使用与 ExpansionFeature
+        // 相同的 id 空间（分组行 id 为 "group-..."），原始数据行 id 在这里无效。
+        val expandableIds = buildSet {
+            collectParentRowIds(processedRowsRef.current, this)
+        }
+        val newExpanded = expandableIds.associateWith { true }
         setTableState(tableStateRef.current.copy(expanded = ExpandedState(newExpanded)))
     }
     instance.collapseAll = {
@@ -308,26 +359,6 @@ fun <T> useTable(
         setTableState(currentState.copy(columnVisibility = ColumnVisibilityState(newVisibility)))
     }
     
-    // Create core rows
-    val getRowId = options.getRowId
-    val coreRows = remember(data, getRowId) {
-        data.mapIndexed { index, item ->
-            Row(
-                id = getRowId(item, index),
-                original = item,
-                index = index,
-            )
-        }
-    }
-    
-    // Execute pipeline (filtering, sorting, etc.)
-    val processedRows = remember(coreRows, tableState.sorting, tableState.filtering, tableState.grouping, columns, featuresList) {
-        val pipeline = RowModelPipeline(featuresList)
-        kotlin.runCatching {
-            pipeline.execute(coreRows, tableState, columns)
-        }.getOrElse { coreRows }
-    }
-
     // Apply Pagination to get final rows
     val paginatedRows = remember(processedRows, tableState.pagination, options.enablePagination) {
         if (options.enablePagination) {
@@ -340,6 +371,14 @@ fun <T> useTable(
     // Calculate page count based on filtered rows (before pagination)
     val pageCount = PaginationFeature.pageCount(processedRows.size, tableState.pagination.pageSize)
     val pageCountRef = useLatestRef(pageCount)
+
+    // 过滤或数据收缩导致页数变少时，自动收敛越界的 pageIndex，避免停留在空白页。
+    LaunchedEffect(pageCount) {
+        val currentIndex = tableStateRef.current.pagination.pageIndex
+        if (currentIndex > pageCount - 1) {
+            instance.setPageIndex(pageCount - 1)
+        }
+    }
     
     // Wire up pagination navigation functions
     instance.nextPage = {

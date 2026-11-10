@@ -552,7 +552,7 @@ class UseRequestTest {
                 optionsOf = {
                     manual = true
                     debounceOptionsOf = {
-                        wait = if (enabled.value) 10.seconds else 0.milliseconds
+                        wait = if (enabled.value) 100.milliseconds else 0.milliseconds
                     }
                 },
             )
@@ -678,6 +678,7 @@ class UseRequestTest {
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun timingPlugin_recomposition_preserves_fetch_state_for_mutate_and_refresh() = runComposeUiTest {
+        resetInstantProvider()
         val enabled = mutableStateOf(false)
         val receivedParams = CopyOnWriteArrayList<String>()
         lateinit var holder: RequestHolder<String, Int>
@@ -690,7 +691,7 @@ class UseRequestTest {
                 optionsOf = {
                     manual = true
                     debounceOptionsOf = {
-                        wait = if (enabled.value) 10.seconds else 0.milliseconds
+                        wait = if (enabled.value) 100.milliseconds else 0.milliseconds
                     }
                 },
             )
@@ -718,6 +719,13 @@ class UseRequestTest {
 
         runOnIdle { initialRefresh() }
         waitForIdle()
+
+        // refresh 现在与 request 一样经由防抖门面（对齐 ahooks）：
+        // 防抖窗口（100ms）过去后才以最近一次参数重新发起
+        advanceInstant(100.milliseconds)
+        mainClock.advanceTimeBy(100)
+        waitForIdle()
+        assertTrue(waitForCondition { receivedParams.size == 2 })
 
         assertEquals(listOf("seed", "seed"), receivedParams.toList())
         assertEquals(4, holder.data.value)

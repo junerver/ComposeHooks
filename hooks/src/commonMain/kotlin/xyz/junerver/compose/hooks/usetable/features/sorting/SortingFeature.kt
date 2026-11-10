@@ -46,6 +46,11 @@ class SortingFeature<T> : TableFeature<T> {
             0
         }
 
-        return rows.sortedWith(comparator)
+        // 递归排序子行（分组场景下保证组内叶子行也有序）
+        fun sortRows(rowList: List<Row<T>>): List<Row<T>> = rowList.sortedWith(comparator).map { row ->
+            if (row.subRows.isEmpty()) row else row.copy(subRows = sortRows(row.subRows))
+        }
+
+        return sortRows(rows)
     }
 }
