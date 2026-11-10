@@ -57,6 +57,9 @@ data class ChatOptions internal constructor(
     var stream: Boolean = true,
     override var headers: Map<String, String> = AIOptionsDefaults.DEFAULT_HEADERS,
     override var httpEngine: HttpEngine? = null,
+    // Reasoning ("thinking") configuration; null = provider default
+    var thinking: ThinkingConfig? = null,
+    var reasoningEffort: String? = null,
     // Tool calling
     var tools: List<Tool<*>> = emptyList(),
     var toolChoice: ToolChoice = ToolChoice.Auto,
@@ -85,7 +88,8 @@ data class ChatOptions internal constructor(
     internal fun buildAuthHeaders(): Map<String, String> = provider.buildAuthHeaders()
 
     /**
-     * Builds the request body using the provider.
+     * Builds the request body using the provider, carrying the caller's
+     * [thinking]/[reasoningEffort] configuration where the provider supports it.
      */
     internal fun buildRequestBody(messages: List<ChatMessage>, stream: Boolean): String = provider.buildRequestBody(
         messages = messages,
@@ -98,5 +102,7 @@ data class ChatOptions internal constructor(
         toolChoice = toolChoice,
         audioOptions = audioOptions,
         asrOptions = asrOptions,
+        thinking = thinking,
+        reasoningEffort = reasoningEffort,
     )
 }

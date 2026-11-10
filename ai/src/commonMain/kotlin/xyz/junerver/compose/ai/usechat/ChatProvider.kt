@@ -76,6 +76,44 @@ interface ChatProvider {
     ): String
 
     /**
+     * Builds the request body for chat completions, carrying the caller's reasoning
+     * ("thinking") configuration from [ChatOptions].
+     *
+     * Providers that support reasoning models consume [thinking]/[reasoningEffort]
+     * (null = use the provider's own default). The default implementation ignores them
+     * and delegates to the plain [buildRequestBody] overload, so custom providers
+     * only need to override this when they actually support reasoning options.
+     *
+     * 注意：[thinking]/[reasoningEffort] 不带默认值，避免与旧重载产生二义性；
+     * 其余参数的默认值与旧重载一致。
+     */
+    fun buildRequestBody(
+        messages: List<ChatMessage>,
+        model: String,
+        stream: Boolean,
+        temperature: Float?,
+        maxTokens: Int?,
+        systemPrompt: String?,
+        tools: List<Tool<*>> = emptyList(),
+        toolChoice: ToolChoice = ToolChoice.Auto,
+        audioOptions: AudioOptions? = null,
+        asrOptions: AsrOptions? = null,
+        thinking: ThinkingConfig?,
+        reasoningEffort: String?,
+    ): String = buildRequestBody(
+        messages = messages,
+        model = model,
+        stream = stream,
+        temperature = temperature,
+        maxTokens = maxTokens,
+        systemPrompt = systemPrompt,
+        tools = tools,
+        toolChoice = toolChoice,
+        audioOptions = audioOptions,
+        asrOptions = asrOptions,
+    )
+
+    /**
      * Parses a streaming response line into a [StreamEvent].
      *
      * @param line Raw line from SSE stream
@@ -159,6 +197,34 @@ sealed class Providers : ChatProvider {
             toolChoice: ToolChoice,
             audioOptions: AudioOptions?,
             asrOptions: AsrOptions?,
+        ): String = buildRequestBody(
+            messages = messages,
+            model = model,
+            stream = stream,
+            temperature = temperature,
+            maxTokens = maxTokens,
+            systemPrompt = systemPrompt,
+            tools = tools,
+            toolChoice = toolChoice,
+            audioOptions = audioOptions,
+            asrOptions = asrOptions,
+            thinking = null,
+            reasoningEffort = null,
+        )
+
+        override fun buildRequestBody(
+            messages: List<ChatMessage>,
+            model: String,
+            stream: Boolean,
+            temperature: Float?,
+            maxTokens: Int?,
+            systemPrompt: String?,
+            tools: List<Tool<*>>,
+            toolChoice: ToolChoice,
+            audioOptions: AudioOptions?,
+            asrOptions: AsrOptions?,
+            thinking: ThinkingConfig?,
+            reasoningEffort: String?,
         ): String = buildOpenAIRequestBody(
             messages = messages,
             model = model,
@@ -168,6 +234,8 @@ sealed class Providers : ChatProvider {
             systemPrompt = systemPrompt,
             tools = tools,
             toolChoice = toolChoice,
+            thinking = thinking,
+            reasoningEffort = reasoningEffort,
             audioOptions = audioOptions,
             asrOptions = asrOptions,
         )
@@ -229,6 +297,7 @@ sealed class Providers : ChatProvider {
                 reasoningEffort = reasoningEffort,
                 audio = audioOptions,
                 asrOptions = asrOptions,
+                streamOptions = if (stream) StreamOptions() else null,
             )
             return json.encodeToString(ChatCompletionRequest.serializer(), request)
         }
@@ -310,9 +379,11 @@ sealed class Providers : ChatProvider {
                     // Standard OpenAI format: tool_calls array
                     choice.message.content?.takeIf { it.isNotEmpty() }?.let { add(TextPart(it)) }
                     toolCalls.forEach { tc ->
+                        var parseError: String? = null
                         val args: JsonObject = try {
                             json.parseToJsonElement(tc.function.arguments).jsonObject
                         } catch (e: Exception) {
+                            parseError = "Failed to parse tool arguments as JSON (raw: \"${tc.function.arguments}\"): ${e.message}"
                             buildJsonObject { }
                         }
                         add(
@@ -320,6 +391,7 @@ sealed class Providers : ChatProvider {
                                 toolCallId = tc.id,
                                 toolName = tc.function.name,
                                 args = args,
+                                argumentsParseError = parseError,
                             ),
                         )
                     }
@@ -377,6 +449,10 @@ sealed class Providers : ChatProvider {
             apiKey = apiKey,
             defaultModel = defaultModel,
         ) {
+        /**
+         * DeepSeek 默认开启 thinking（high）；调用方可通过 [ChatOptions.thinking] /
+         * [ChatOptions.reasoningEffort] 覆盖（例如传 [ThinkingConfig.Disabled] 关闭推理）。
+         */
         override fun buildRequestBody(
             messages: List<ChatMessage>,
             model: String,
@@ -388,6 +464,8 @@ sealed class Providers : ChatProvider {
             toolChoice: ToolChoice,
             audioOptions: AudioOptions?,
             asrOptions: AsrOptions?,
+            thinking: ThinkingConfig?,
+            reasoningEffort: String?,
         ): String = buildOpenAIRequestBody(
             messages = messages,
             model = model,
@@ -397,8 +475,8 @@ sealed class Providers : ChatProvider {
             systemPrompt = systemPrompt,
             tools = tools,
             toolChoice = toolChoice,
-            thinking = ThinkingConfig.Enabled,
-            reasoningEffort = "high",
+            thinking = thinking ?: ThinkingConfig.Enabled,
+            reasoningEffort = reasoningEffort ?: "high",
             audioOptions = audioOptions,
             asrOptions = asrOptions,
         )
@@ -475,6 +553,10 @@ sealed class Providers : ChatProvider {
             apiKey = apiKey,
             defaultModel = defaultModel,
         ) {
+        /**
+         * MiMo 默认开启 thinking（不支持 reasoning_effort）；调用方可通过 [ChatOptions.thinking]
+         * 覆盖（例如传 [ThinkingConfig.Disabled] 关闭推理）。
+         */
         override fun buildRequestBody(
             messages: List<ChatMessage>,
             model: String,
@@ -486,6 +568,8 @@ sealed class Providers : ChatProvider {
             toolChoice: ToolChoice,
             audioOptions: AudioOptions?,
             asrOptions: AsrOptions?,
+            thinking: ThinkingConfig?,
+            reasoningEffort: String?,
         ): String = buildOpenAIRequestBody(
             messages = messages,
             model = model,
@@ -495,7 +579,9 @@ sealed class Providers : ChatProvider {
             systemPrompt = systemPrompt,
             tools = tools,
             toolChoice = toolChoice,
-            thinking = ThinkingConfig.Enabled,
+            thinking = thinking ?: ThinkingConfig.Enabled,
+            // MiMo 的 API 不支持 reasoning_effort，始终不发送
+            reasoningEffort = null,
             audioOptions = audioOptions,
             asrOptions = asrOptions,
         )
@@ -647,6 +733,24 @@ sealed class Providers : ChatProvider {
                                 content = "",
                                 finishReason = finishReason,
                                 usage = usage,
+                            )
+                        } else {
+                            null
+                        }
+                    }
+                    "message_start" -> {
+                        // Anthropic 的 input_tokens 只在 message_start 中下发，
+                        // message_delta 只带 output_tokens；两边都发 usage Delta，
+                        // 由消费端按字段合，否则流式请求的 promptTokens 恒为 0。
+                        val usage = event.message?.usage
+                        if (usage != null) {
+                            StreamEvent.Delta(
+                                content = "",
+                                usage = ChatUsage(
+                                    promptTokens = usage.inputTokens ?: 0,
+                                    completionTokens = usage.outputTokens ?: 0,
+                                    totalTokens = (usage.inputTokens ?: 0) + (usage.outputTokens ?: 0),
+                                ),
                             )
                         } else {
                             null

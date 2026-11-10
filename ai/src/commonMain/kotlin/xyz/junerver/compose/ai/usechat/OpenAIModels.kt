@@ -53,10 +53,32 @@ internal data class ChatCompletionRequest(
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     @SerialName("asr_options")
     val asrOptions: AsrOptions? = null,
+    /**
+     * 流式请求时要求服务端在最后一个 chunk 附带 usage 统计。
+     * 不发送该选项时 OpenAI 兼容接口的流式 chunk 不含 usage，token 统计会全部记 0。
+     * 由构造处按 stream 显式赋值（encodeDefaults=true 时等于默认值的字段会被省略）。
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("stream_options")
+    val streamOptions: StreamOptions? = null,
 )
 
+/**
+ * OpenAI `stream_options` request object.
+ */
+@Serializable
+internal data class StreamOptions(
+    @SerialName("include_usage")
+    val includeUsage: Boolean = true,
+)
+
+/**
+ * Reasoning ("thinking") mode configuration for reasoning-capable models.
+ * Consumers can pass it via [ChatOptions.thinking] to enable/disable reasoning
+ * where the provider supports it (defaults remain provider-specific).
+ */
 @Serializable(with = ThinkingConfigSerializer::class)
-internal data class ThinkingConfig(
+data class ThinkingConfig(
     val type: String,
 ) {
     companion object {

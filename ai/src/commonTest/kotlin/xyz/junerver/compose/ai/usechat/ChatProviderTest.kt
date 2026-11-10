@@ -217,6 +217,8 @@ class ChatProviderTest {
         assertTrue(body.contains("\"stream\":true"))
         assertTrue(body.contains("\"temperature\":0.7"))
         assertTrue(body.contains("\"max_tokens\":100"))
+        // 流式请求必须带上 stream_options.include_usage，否则流式 chunk 不含 usage
+        assertTrue(body.contains("\"stream_options\":{\"include_usage\":true}"))
         // System prompt should be in messages
         assertTrue(body.contains("You are helpful"))
     }
@@ -311,6 +313,20 @@ class ChatProviderTest {
         assertNotNull(delta.usage)
         assertEquals(10, delta.usage?.promptTokens)
         assertEquals(20, delta.usage?.completionTokens)
+    }
+
+    @Test
+    fun testAnthropicParseStreamLineMessageStartCarriesPromptUsage() {
+        // 真实 Anthropic 流只在 message_start 中下发 input_tokens，
+        // message_delta 只带 output_tokens；两个事件都应产出 usage Delta
+        val provider = Providers.Anthropic(apiKey = "test")
+        val line = """data: {"type":"message_start","message":{"id":"msg_1","usage":{"input_tokens":15,"output_tokens":1}}}"""
+        val result = provider.parseStreamLine(line)
+        assertTrue(result is StreamEvent.Delta)
+        val delta = result as StreamEvent.Delta
+        assertNotNull(delta.usage)
+        assertEquals(15, delta.usage?.promptTokens)
+        assertEquals(1, delta.usage?.completionTokens)
     }
 
     @Test
@@ -558,6 +574,105 @@ class ChatProviderTest {
         val jsonBody = json.parseToJsonElement(body).jsonObject
         assertNull(jsonBody["thinking"], "OpenAI should not include thinking config")
         assertNull(jsonBody["reasoning_effort"], "OpenAI should not include reasoning_effort")
+    }
+
+    @Test
+    fun testDeepSeekThinkingDisabledViaOptions() {
+        // DeepSeek 默认开启 thinking（high），但调用方必须能显式关闭/覆盖
+        val provider = Providers.DeepSeek(apiKey = "test")
+        val messages = listOf(userMessage("Hello"))
+        val body = provider.buildRequestBody(
+            messages = messages,
+            model = "deepseek-v4-flash",
+            stream = true,
+            temperature = null,
+            maxTokens = null,
+            systemPrompt = null,
+            thinking = ThinkingConfig.Disabled,
+            reasoningEffort = "low",
+        )
+        val jsonBody = json.parseToJsonElement(body).jsonObject
+        assertEquals("disabled", jsonBody["thinking"]!!.jsonObject["type"]!!.jsonPrimitive.content)
+        assertEquals("low", jsonBody["reasoning_effort"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun testMiMoThinkingDisabledViaOptions() {
+        val provider = Providers.MiMo(apiKey = "test")
+        val messages = listOf(userMessage("Hello"))
+        val body = provider.buildRequestBody(
+            messages = messages,
+            model = "mimo-v2.5",
+            stream = true,
+            temperature = null,
+            maxTokens = null,
+            systemPrompt = null,
+            thinking = ThinkingConfig.Disabled,
+            reasoningEffort = "low", // MiMo 不支持，即便设置了也不应发送
+        )
+        val jsonBody = json.parseToJsonElement(body).jsonObject
+        assertEquals("disabled", jsonBody["thinking"]!!.jsonObject["type"]!!.jsonPrimitive.content)
+        assertNull(jsonBody["reasoning_effort"], "MiMo never sends reasoning_effort")
+    }
+
+    @Test
+    fun testOpenAIThinkingPassedThroughOnlyWhenSet() {
+        val provider = Providers.OpenAI(apiKey = "test")
+        val messages = listOf(userMessage("Hello"))
+
+        // 显式设置时透传给任何 OpenAI 兼容端点
+        val enabled = provider.buildRequestBody(
+            messages = messages,
+            model = "gpt-4o-mini",
+            stream = true,
+            temperature = null,
+            maxTokens = null,
+            systemPrompt = null,
+            thinking = ThinkingConfig.Enabled,
+            reasoningEffort = "medium",
+        )
+        val enabledBody = json.parseToJsonElement(enabled).jsonObject
+        assertEquals("enabled", enabledBody["thinking"]!!.jsonObject["type"]!!.jsonPrimitive.content)
+        assertEquals("medium", enabledBody["reasoning_effort"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun testParseResponseMalformedToolArgumentsMarked() {
+        // 非流式响应中工具参数 JSON 损坏：标记解析错误而不是静默给出空参数
+        val provider = Providers.OpenAI(apiKey = "test")
+        val response =
+            """
+            {
+              "id": "1",
+              "object": "chat.completion",
+              "created": 1,
+              "model": "gpt-4",
+              "choices": [{
+                "index": 0,
+                "message": {
+                  "role": "assistant",
+                  "content": null,
+                  "tool_calls": [{
+                    "id": "call_1",
+                    "type": "function",
+                    "function": {
+                      "name": "get_weather",
+                      "arguments": "{\"city\":Paris"
+                    }
+                  }]
+                },
+                "finish_reason": "tool_calls"
+              }]
+            }
+            """.trimIndent()
+
+        val result = provider.parseResponse(response)
+        assertEquals(1, result.message.toolCalls.size)
+        val toolCall = result.message.toolCalls.first()
+        assertNotNull(toolCall.argumentsParseError)
+        assertTrue(toolCall.argumentsParseError!!.contains("Failed to parse tool arguments"))
+        assertTrue(toolCall.argumentsParseError!!.contains("city"))
+        assertEquals(0, toolCall.args.size)
     }
 
     @Test

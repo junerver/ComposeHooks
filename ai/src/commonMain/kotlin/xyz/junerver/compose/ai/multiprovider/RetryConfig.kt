@@ -47,11 +47,15 @@ data class RetryConfig(
     /**
      * Calculates the delay for a specific retry attempt.
      *
+     * 位移在 attempt >= 31 时溢出（且延迟无上限，maxRetries 较大时会等待数小时），
+     * 这里把指数封顶在 2^30，与固定上限语义保持一致。
+     *
      * @param attempt The retry attempt number (0-indexed)
      * @return The delay in milliseconds
      */
     fun calculateDelay(attempt: Int): Long = if (exponentialBackoff) {
-        retryDelay * (1 shl attempt) // 2^attempt
+        val shift = attempt.coerceAtMost(30) // 1 shl 31 会回绕为负数
+        retryDelay * (1L shl shift) // 2^attempt
     } else {
         retryDelay
     }

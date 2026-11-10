@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import xyz.junerver.compose.ai.http.HttpResult
+import xyz.junerver.compose.ai.test.FakeChatProvider
 import xyz.junerver.compose.ai.test.FakeHttpEngine
 import xyz.junerver.compose.ai.usechat.ChatClient
 import xyz.junerver.compose.ai.usechat.ChatOptions
@@ -894,6 +895,189 @@ class AgentLoopTest {
         )
 
         assertEquals(listOf(1, 2), executionOrder)
+    }
+
+    @Test
+    fun agentLoop_malformedToolArguments_notExecuted_andReportedToModel() = runTest {
+        val engine = FakeHttpEngine().apply {
+            enqueueResponse(
+                HttpResult(
+                    statusCode = 200,
+                    body =
+                        """
+                        {
+                          "id": "chatcmpl-1",
+                          "object": "chat.completion",
+                          "created": 0,
+                          "model": "gpt-4",
+                          "choices": [{
+                            "index": 0,
+                            "message": {
+                              "role": "assistant",
+                              "content": null,
+                              "tool_calls": [{
+                                "id": "call_1",
+                                "type": "function",
+                                "function": {
+                                  "name": "get_weather",
+                                  "arguments": "{\"city\":Paris"
+                                }
+                              }]
+                            },
+                            "finish_reason": "tool_calls"
+                          }],
+                          "usage": { "prompt_tokens": 10, "completion_tokens": 3, "total_tokens": 13 }
+                        }
+                        """.trimIndent(),
+                ),
+            )
+            enqueueResponse(
+                HttpResult(
+                    statusCode = 200,
+                    body =
+                        """
+                        {
+                          "id": "chatcmpl-2",
+                          "object": "chat.completion",
+                          "created": 0,
+                          "model": "gpt-4",
+                          "choices": [{
+                            "index": 0,
+                            "message": {
+                              "role": "assistant",
+                              "content": "Let me fix the arguments."
+                            },
+                            "finish_reason": "stop"
+                          }],
+                          "usage": { "prompt_tokens": 20, "completion_tokens": 7, "total_tokens": 27 }
+                        }
+                        """.trimIndent(),
+                ),
+            )
+        }
+
+        var executions = 0
+        val weatherTool = tool<WeatherParams>(
+            name = "get_weather",
+            description = "Get weather for a city",
+            parameters = buildJsonObject {
+                put("type", JsonPrimitive("object"))
+                put(
+                    "properties",
+                    buildJsonObject {
+                        put(
+                            "city",
+                            buildJsonObject {
+                                put("type", JsonPrimitive("string"))
+                            },
+                        )
+                    },
+                )
+            },
+        ) { params ->
+            executions++
+            buildJsonObject {
+                put("city", JsonPrimitive(params.city))
+            }
+        }
+
+        val options = ChatOptions.optionOf {
+            provider = Providers.OpenAI(apiKey = "test")
+            httpEngine = engine
+            tools = listOf(weatherTool)
+            toolChoice = ToolChoice.Auto
+        }
+        val client = ChatClient(options)
+
+        val toolMessages = mutableListOf<ToolMessage>()
+        var assistantCount = 0
+
+        runAgentLoop(
+            client = client,
+            messages = mutableListOf(userMessage("Hello")),
+            tools = listOf(weatherTool),
+            maxSteps = 5,
+            parallelToolCalls = false,
+            stream = false,
+            model = "gpt-4",
+            onAssistant = { assistantCount++ },
+            onToolMessage = { toolMessages += it },
+        )
+
+        // 参数 JSON 损坏：工具不能被（以空参数）执行
+        assertEquals(0, executions)
+        // 而是把解析错误作为工具结果回报给模型，模型修正后循环继续
+        assertEquals(1, toolMessages.size)
+        val errorResult = toolMessages.first().content.firstOrNull()
+        assertNotNull(errorResult)
+        assertTrue(errorResult.isError)
+        assertTrue(errorResult.result.jsonPrimitive.content.contains("Failed to parse tool arguments"))
+        assertTrue(errorResult.result.jsonPrimitive.content.contains("city"))
+        // 循环继续：第二轮拿到无工具调用的回复后正常结束
+        assertEquals(2, assistantCount)
+        assertEquals(2, engine.recordedRequests.size)
+    }
+
+    @Test
+    fun agentLoop_streamedMalformedToolArguments_markedAndNotExecuted() = runTest {
+        val engine = FakeHttpEngine().apply {
+            // 第一轮：流式下发损坏的工具参数
+            enqueueStream(
+                xyz.junerver.compose.ai.http.SseEvent.Data("tool:0|call_1|get_weather|{\"city\":Par"),
+                xyz.junerver.compose.ai.http.SseEvent.Data("finish:tool_calls"),
+                xyz.junerver.compose.ai.http.SseEvent.Data("done"),
+                xyz.junerver.compose.ai.http.SseEvent.Complete,
+            )
+            // 第二轮：普通文本回复，循环结束
+            enqueueStream(
+                xyz.junerver.compose.ai.http.SseEvent.Data("delta:Fixed."),
+                xyz.junerver.compose.ai.http.SseEvent.Data("finish:stop"),
+                xyz.junerver.compose.ai.http.SseEvent.Data("done"),
+                xyz.junerver.compose.ai.http.SseEvent.Complete,
+            )
+        }
+
+        var executions = 0
+        val weatherTool = tool<WeatherParams>(
+            name = "get_weather",
+            description = "Get weather for a city",
+            parameters = buildJsonObject { },
+        ) { _ ->
+            executions++
+            buildJsonObject { }
+        }
+
+        val options = ChatOptions.optionOf {
+            provider = FakeChatProvider()
+            httpEngine = engine
+            tools = listOf(weatherTool)
+            stream = true
+        }
+        val client = ChatClient(options)
+
+        val toolMessages = mutableListOf<ToolMessage>()
+        var assistantCount = 0
+
+        runAgentLoop(
+            client = client,
+            messages = mutableListOf(userMessage("Hello")),
+            tools = listOf(weatherTool),
+            maxSteps = 5,
+            parallelToolCalls = false,
+            stream = true,
+            model = "fake",
+            onAssistant = { assistantCount++ },
+            onToolMessage = { toolMessages += it },
+        )
+
+        // 流式路径同样：损坏参数不执行工具，错误回报给模型后循环继续
+        assertEquals(0, executions)
+        assertEquals(1, toolMessages.size)
+        val errorResult = toolMessages.first().content.firstOrNull()
+        assertNotNull(errorResult)
+        assertTrue(errorResult.isError)
+        assertTrue(errorResult.result.jsonPrimitive.content.contains("Failed to parse tool arguments"))
+        assertEquals(2, assistantCount)
     }
 }
 

@@ -1,6 +1,7 @@
 package xyz.junerver.compose.ai.multiprovider
 
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.abs
 import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
@@ -27,6 +28,9 @@ import xyz.junerver.compose.ai.usechat.StreamEvent
 */
 
 private val HTTP_STATUS_CODE_REGEX = Regex("""HTTP\s+(\d{3})|^(\d{3})""")
+
+/** Smart 策略中视为“得分并列”的浮点容差。 */
+private const val SCORE_TIE_EPSILON = 1e-9
 
 /**
  * Chat client that supports multiple providers with automatic failover and load balancing.
@@ -63,24 +67,27 @@ internal class MultiProviderChatClient(
 
     /**
      * Selects a provider based on the configured strategy.
+     *
+     * @param candidates 候选 provider 列表；重试时调用方会剔除已失败的 provider，
+     * 避免选择器反复命中已失败者、把重试预算空耗在"跳过"上。
      */
-    private fun selectProvider(): ChatProvider = when (strategy) {
+    private fun selectProvider(candidates: List<ChatProvider> = providers): ChatProvider = when (strategy) {
         is LoadBalanceStrategy.RoundRobin -> {
-            val index = providerIndex % providers.size
+            val index = providerIndex % candidates.size
             providerIndex++
-            providers[index]
+            candidates[index]
         }
 
         is LoadBalanceStrategy.Random -> {
-            providers.random()
+            candidates.random()
         }
 
         is LoadBalanceStrategy.Weighted -> {
-            selectWeightedProvider(providers, strategy.weights)
+            selectWeightedProvider(candidates, strategy.weights)
         }
 
         is LoadBalanceStrategy.Smart -> {
-            selectSmartProvider()
+            selectSmartProvider(candidates)
         }
     }
 
@@ -89,6 +96,8 @@ internal class MultiProviderChatClient(
      */
     private fun selectWeightedProvider(providers: List<ChatProvider>, weights: Map<String, Int>): ChatProvider {
         val totalWeight = providers.sumOf { weights[it.name] ?: 1 }
+        // 权重全为非正数时 nextInt(totalWeight) 会抛异常，退化为首个候选
+        if (totalWeight <= 0) return providers.first()
         var random = Random.nextInt(totalWeight)
 
         for (provider in providers) {
@@ -103,13 +112,25 @@ internal class MultiProviderChatClient(
 
     /**
      * Selects the best provider based on metrics (success rate and response time).
+     *
+     * 得分并列的 provider 之间轮转：初始全员 0 分时表现为 RoundRobin（与文档一致），
+     * 也保证新接入/尚无样本的 provider 不会被已有成功记录的 provider 永久饿死。
      */
-    private fun selectSmartProvider(): ChatProvider {
+    private fun selectSmartProvider(candidates: List<ChatProvider>): ChatProvider {
         val maxResponseTime = metricsMap.values.maxOfOrNull { it.averageResponseTime } ?: 1L
 
-        return providers.maxByOrNull { provider ->
-            metricsMap[provider.name]?.score(maxResponseTime) ?: 0.0
-        } ?: providers.first()
+        val scored = candidates.map { provider ->
+            provider to (metricsMap[provider.name]?.score(maxResponseTime) ?: 0.0)
+        }
+        if (scored.size == 1) return scored.first().first
+
+        val bestScore = scored.maxOf { it.second }
+        val ties = scored.filter { abs(it.second - bestScore) < SCORE_TIE_EPSILON }.map { it.first }
+        if (ties.size == 1) return ties.first()
+
+        val index = providerIndex % ties.size
+        providerIndex++
+        return ties[index]
     }
 
     /**
@@ -172,12 +193,17 @@ internal class MultiProviderChatClient(
         val errors = mutableMapOf<String, Throwable>()
 
         repeat(retryConfig.maxRetries) { attempt ->
-            val provider = selectProvider()
-
-            // Skip if we already tried this provider (unless it's the only one)
-            if (provider.name in errors && providers.size > 1) {
+            // 重试时从候选集中剔除已失败的 provider：让每一次尝试都落到实处，
+            // 而不是把重试预算空耗在"选择器又选中了已失败者"的跳过上。
+            val candidates = if (errors.isEmpty() || providers.size <= 1) {
+                providers
+            } else {
+                providers.filter { it.name !in errors }
+            }
+            if (candidates.isEmpty()) {
                 return@repeat
             }
+            val provider = selectProvider(candidates)
 
             onProviderSelected?.invoke(provider)
             val startTime = Clock.System.now().toEpochMilliseconds()
@@ -233,12 +259,16 @@ internal class MultiProviderChatClient(
         repeat(retryConfig.maxRetries) { attempt ->
             if (completed) return@repeat
 
-            val provider = selectProvider()
-
-            // Skip if we already tried this provider (unless it's the only one)
-            if (provider.name in errors && providers.size > 1) {
+            // 与 chat() 相同：重试时剔除已失败的 provider，避免空耗重试预算
+            val candidates = if (errors.isEmpty() || providers.size <= 1) {
+                providers
+            } else {
+                providers.filter { it.name !in errors }
+            }
+            if (candidates.isEmpty()) {
                 return@repeat
             }
+            val provider = selectProvider(candidates)
 
             onProviderSelected?.invoke(provider)
             val startTime = Clock.System.now().toEpochMilliseconds()

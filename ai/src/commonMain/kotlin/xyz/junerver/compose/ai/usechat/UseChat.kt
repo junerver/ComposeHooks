@@ -302,20 +302,25 @@ fun useChat(optionsOf: ChatOptions.() -> Unit = {}): ChatHolder {
                     toolCallBuilders.entries.sortedBy { it.key }.forEach { (index, builder) ->
                         val toolCallId = builder.toolCallId ?: "toolcall_$index"
                         val toolName = builder.toolName ?: "tool"
-                        val argsJson: JsonObject = try {
-                            val raw = builder.args.toString()
-                            if (raw.isBlank()) {
-                                buildJsonObject { }
-                            } else {
-                                Providers.json.parseToJsonElement(raw).jsonObject
-                            }
-                        } catch (_: Exception) {
+                        val rawArgs = builder.args.toString()
+                        var parseError: String? = null
+                        val argsJson: JsonObject = if (rawArgs.isBlank()) {
                             buildJsonObject { }
+                        } else {
+                            try {
+                                Providers.json.parseToJsonElement(rawArgs).jsonObject
+                            } catch (e: Exception) {
+                                // 不静默以空参数交付：把解析错误标记在 ToolCallPart 上，
+                                // 由消费方（或 agent loop）决定如何回报/重试
+                                parseError = "Failed to parse tool arguments as JSON (raw: \"$rawArgs\"): ${e.message}"
+                                buildJsonObject { }
+                            }
                         }
                         parts += ToolCallPart(
                             toolCallId = toolCallId,
                             toolName = toolName,
                             args = argsJson,
+                            argumentsParseError = parseError,
                         )
                     }
 
@@ -352,7 +357,7 @@ fun useChat(optionsOf: ChatOptions.() -> Unit = {}): ChatHolder {
                                         lastFinishReason = FinishReason.fromString(event.finishReason)
                                     }
                                     if (event.usage != null) {
-                                        lastUsage = event.usage
+                                        lastUsage = mergeUsage(lastUsage, event.usage)
                                     }
 
                                     val updatedMessage = currentAssistantMessageRef.current?.copy(
@@ -363,9 +368,12 @@ fun useChat(optionsOf: ChatOptions.() -> Unit = {}): ChatHolder {
                                     )
                                     if (updatedMessage != null) {
                                         currentAssistantMessageRef.current = updatedMessage
+                                        // 按 id 定位当前流式占位消息再替换：流式期间用户可能
+                                        // append/setMessages，盲目替换最后一条会吞掉用户新增的消息。
                                         val msgs = getMessages().toMutableList()
-                                        if (msgs.isNotEmpty()) {
-                                            msgs[msgs.lastIndex] = updatedMessage
+                                        val targetIndex = msgs.indexOfFirst { it.id == updatedMessage.id }
+                                        if (targetIndex >= 0) {
+                                            msgs[targetIndex] = updatedMessage
                                             setMessages(msgs.toImmutableList())
                                         }
                                     }
@@ -383,9 +391,12 @@ fun useChat(optionsOf: ChatOptions.() -> Unit = {}): ChatHolder {
                                     )
                                     if (updatedMessage != null) {
                                         currentAssistantMessageRef.current = updatedMessage
+                                        // 按 id 定位当前流式占位消息再替换：流式期间用户可能
+                                        // append/setMessages，盲目替换最后一条会吞掉用户新增的消息。
                                         val msgs = getMessages().toMutableList()
-                                        if (msgs.isNotEmpty()) {
-                                            msgs[msgs.lastIndex] = updatedMessage
+                                        val targetIndex = msgs.indexOfFirst { it.id == updatedMessage.id }
+                                        if (targetIndex >= 0) {
+                                            msgs[targetIndex] = updatedMessage
                                             setMessages(msgs.toImmutableList())
                                         }
                                     }
@@ -406,9 +417,12 @@ fun useChat(optionsOf: ChatOptions.() -> Unit = {}): ChatHolder {
                                     )
                                     if (updatedMessage != null) {
                                         currentAssistantMessageRef.current = updatedMessage
+                                        // 按 id 定位当前流式占位消息再替换：流式期间用户可能
+                                        // append/setMessages，盲目替换最后一条会吞掉用户新增的消息。
                                         val msgs = getMessages().toMutableList()
-                                        if (msgs.isNotEmpty()) {
-                                            msgs[msgs.lastIndex] = updatedMessage
+                                        val targetIndex = msgs.indexOfFirst { it.id == updatedMessage.id }
+                                        if (targetIndex >= 0) {
+                                            msgs[targetIndex] = updatedMessage
                                             setMessages(msgs.toImmutableList())
                                         }
                                     }
@@ -565,4 +579,23 @@ fun useChat(optionsOf: ChatOptions.() -> Unit = {}): ChatHolder {
             tokenStats = tokenStats,
         )
     }.current
+}
+
+/**
+ * 按字段合并流式过程中多次上报的 usage。
+ *
+ * Anthropic 把 input_tokens 放在 message_start、output_tokens 放在 message_delta，
+ * OpenAI 兼容接口在最后一个 chunk 一次性下发全量 usage；
+ * 非零字段优先，两侧都已知时 total 按 prompt+completion 重算。
+ */
+internal fun mergeUsage(previous: ChatUsage?, next: ChatUsage): ChatUsage {
+    if (previous == null) return next
+    val prompt = if (next.promptTokens > 0) next.promptTokens else previous.promptTokens
+    val completion = if (next.completionTokens > 0) next.completionTokens else previous.completionTokens
+    val total = if (prompt > 0 && completion > 0) {
+        prompt + completion
+    } else {
+        maxOf(next.totalTokens, previous.totalTokens)
+    }
+    return ChatUsage(promptTokens = prompt, completionTokens = completion, totalTokens = total)
 }

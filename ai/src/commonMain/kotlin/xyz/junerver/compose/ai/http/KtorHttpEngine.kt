@@ -2,10 +2,6 @@ package xyz.junerver.compose.ai.http
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.logging.LogLevel
-import io.ktor.client.plugins.logging.Logger
-import io.ktor.client.plugins.logging.Logging
-import io.ktor.client.plugins.logging.SIMPLE
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -47,13 +43,13 @@ class KtorHttpEngine(
     companion object {
         /**
          * Creates a default HttpClient with basic configuration.
+         *
+         * 注意：默认不对请求做全量日志。LogLevel.ALL 会把 Authorization、x-api-key 等请求头
+         * 以及完整对话体明文打到 stdout/logcat，造成 API 密钥泄漏；需要日志的用户请传入
+         * 自定义 client 并自行配置（并记得 sanitizeHeader）。
          */
         fun createDefaultClient(): HttpClient = HttpClient {
             install(HttpTimeout)
-            install(Logging) {
-                logger = Logger.SIMPLE
-                level = LogLevel.ALL
-            }
         }
     }
 

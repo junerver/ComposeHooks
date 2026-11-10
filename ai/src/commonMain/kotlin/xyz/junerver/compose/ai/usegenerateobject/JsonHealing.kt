@@ -15,9 +15,6 @@ package xyz.junerver.compose.ai.usegenerateobject
 
 private val TRAILING_OBJECT_COMMA_REGEX = Regex(",\\s*}")
 private val TRAILING_ARRAY_COMMA_REGEX = Regex(",\\s*]")
-private val LINE_COMMENT_WITH_NEWLINE_REGEX = Regex("//[^\n]*\n")
-private val LINE_COMMENT_AT_END_REGEX = Regex("//[^\n]*$")
-private val BLOCK_COMMENT_REGEX = Regex("/\\*[\\s\\S]*?\\*/")
 private val SINGLE_QUOTED_PROPERTY_REGEX = Regex("'([^']*?)':")
 
 /**
@@ -151,18 +148,57 @@ private fun cleanJsonFormat(json: String): String {
  * - Single-line comments: // ...
  * - Multi-line comments: /* ... */
  *
+ * 逐字符扫描并跟踪字符串字面量状态：`//` 可能出现在合法的字符串值里（如 URL），
+ * 之前的正则实现会把 "https://github.com/foo" 从 `//` 处截断，破坏完全合法的 JSON。
+ *
  * @param json The JSON string
  * @return JSON without comments
  */
 private fun removeComments(json: String): String {
-    var result = json
-    // Remove single-line comments // and the newline after them
-    result = result.replace(LINE_COMMENT_WITH_NEWLINE_REGEX, "")
-    // Remove single-line comments at end of string (no newline after)
-    result = result.replace(LINE_COMMENT_AT_END_REGEX, "")
-    // Remove multi-line comments /* */ (use [\s\S] for KMP compatibility instead of DOT_MATCHES_ALL)
-    result = result.replace(BLOCK_COMMENT_REGEX, "")
-    return result
+    val result = StringBuilder()
+    var inString = false
+    var escapeNext = false
+    var i = 0
+    while (i < json.length) {
+        val char = json[i]
+        when {
+            escapeNext -> {
+                escapeNext = false
+                result.append(char)
+                i++
+            }
+
+            char == '\\' && inString -> {
+                escapeNext = true
+                result.append(char)
+                i++
+            }
+
+            char == '"' -> {
+                inString = !inString
+                result.append(char)
+                i++
+            }
+
+            !inString && char == '/' && i + 1 < json.length && json[i + 1] == '/' -> {
+                // 单行注释：跳过到行尾（保留换行符）
+                while (i < json.length && json[i] != '\n') i++
+            }
+
+            !inString && char == '/' && i + 1 < json.length && json[i + 1] == '*' -> {
+                // 多行注释：跳过到 */（未闭合则跳到末尾）
+                i += 2
+                while (i + 1 < json.length && !(json[i] == '*' && json[i + 1] == '/')) i++
+                i = (i + 2).coerceAtMost(json.length)
+            }
+
+            else -> {
+                result.append(char)
+                i++
+            }
+        }
+    }
+    return result.toString()
 }
 
 /**

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.runComposeUiTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -560,5 +561,43 @@ class UseChatHookTest {
         waitForIdle()
 
         assertEquals(listOf("manual", "appended"), holder.messages.value.map { it.textContent })
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun useChat_streaming_malformed_tool_arguments_are_marked() = runComposeUiTest {
+        val engine = FakeHttpEngine().apply {
+            enqueueStream(
+                SseEvent.Data("tool:0|call_1|weather|{\"city\":Par"),
+                SseEvent.Data("finish:tool_calls"),
+                SseEvent.Data("done"),
+                SseEvent.Complete,
+            )
+        }
+        lateinit var holder: ChatHolder
+
+        setContent {
+            holder = useChat {
+                provider = FakeChatProvider()
+                httpEngine = engine
+                stream = true
+            }
+            holder.messages.value
+        }
+
+        waitForIdle()
+        runOnIdle { holder.sendText("weather") }
+        mainClock.advanceTimeBy(100)
+        waitForIdle()
+
+        val assistant = holder.messages.value.last() as AssistantMessage
+        assertEquals(1, assistant.toolCalls.size)
+        val toolCall = assistant.toolCalls.single()
+        // 参数 JSON 损坏时：args 回退空对象，但必须显式标记解析错误，
+        // 而不是静默地把空参数当作合法调用交付给上层
+        assertNotNull(toolCall.argumentsParseError)
+        assertTrue(toolCall.argumentsParseError!!.contains("Failed to parse tool arguments"))
+        assertEquals(0, toolCall.args.size)
+        assertFalse(holder.isLoading.value)
     }
 }

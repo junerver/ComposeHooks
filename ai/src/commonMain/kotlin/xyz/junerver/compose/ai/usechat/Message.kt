@@ -3,6 +3,7 @@ package xyz.junerver.compose.ai.usechat
 import androidx.compose.runtime.Immutable
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import kotlinx.atomicfu.atomic
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -21,9 +22,10 @@ import kotlinx.serialization.json.JsonObject
 @OptIn(ExperimentalTime::class)
 internal fun currentTimeMillis() = Clock.System.now().toEpochMilliseconds()
 
-private var messageCounter = 0L
+// 多线程并发创建消息时普通 var 自增可能产生重复 id，用原子计数器
+private val messageCounter = atomic(0L)
 
-internal fun generateMessageId(): String = "msg_${currentTimeMillis()}_${messageCounter++}"
+internal fun generateMessageId(): String = "msg_${currentTimeMillis()}_${messageCounter.incrementAndGet()}"
 
 // region Message Types
 
@@ -226,6 +228,9 @@ data class ReasoningPart(
  * @param toolCallId Unique identifier for this tool call
  * @param toolName Name of the tool to call
  * @param args Arguments to pass to the tool as JSON object
+ * @param argumentsParseError Non-null when the model streamed tool-call arguments that could not be
+ *   parsed as JSON. [args] falls back to an empty object in that case; do **not** execute the tool
+ *   blindly — the agent loop reports this back to the model as an error tool result instead of executing.
  */
 @Immutable
 @Serializable
@@ -234,6 +239,7 @@ data class ToolCallPart(
     val toolCallId: String,
     val toolName: String,
     val args: JsonObject,
+    val argumentsParseError: String? = null,
 ) : AssistantContentPart
 
 /**

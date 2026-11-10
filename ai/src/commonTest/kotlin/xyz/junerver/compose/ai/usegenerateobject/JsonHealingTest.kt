@@ -131,4 +131,27 @@ multi-line comment */ "age": 30}"""
         val result = healJson(input)
         assertEquals("""{"message":"He said \"hello\""}""", result)
     }
+
+    @Test
+    fun testUrlInStringValueSurvivesCommentRemoval() {
+        // 合法 JSON 里包含 "//"（URL）：注释剥离必须感知字符串字面量，
+        // 此前正则会把 "//github.com/foo"} 整段当注释删掉
+        val input = """{"repo": "https://github.com/foo"}"""
+        val result = healJson(input)
+        assertEquals("""{"repo":"https://github.com/foo"}""", result)
+    }
+
+    @Test
+    fun testPrettyPrintedJsonWithUrlSurvives() {
+        val input = "{\n  \"repo\": \"https://github.com/foo\",\n  \"stars\": 42\n}"
+        val result = healJson(input)
+        assertEquals("""{"repo":"https://github.com/foo","stars":42}""", result)
+    }
+
+    @Test
+    fun testCommentInsideStringLiteralIsKeptWhileRealCommentRemoved() {
+        val input = """{"text": "use // carefully"} // trailing comment"""
+        val result = healJson(input)
+        assertEquals("""{"text":"use // carefully"}""", result)
+    }
 }

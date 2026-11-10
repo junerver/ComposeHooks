@@ -76,6 +76,9 @@ kotlin {
             // Coroutines
             api(libs.kotlinx.coroutines)
 
+            // AtomicFU (message id 计数器原子化)
+            implementation(libs.kotlinx.atomicfu)
+
             // Serialization
             implementation(libs.kotlinx.serialization.json)
 

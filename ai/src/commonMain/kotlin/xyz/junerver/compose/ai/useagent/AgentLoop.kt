@@ -120,20 +120,25 @@ private suspend fun streamChatToResult(
         toolCallBuilders.entries.sortedBy { it.key }.forEach { (index, builder) ->
             val toolCallId = builder.toolCallId ?: "toolcall_$index"
             val toolName = builder.toolName ?: "tool"
-            val argsJson: JsonObject = try {
-                val raw = builder.args.toString()
-                if (raw.isBlank()) {
-                    buildJsonObject { }
-                } else {
-                    Providers.json.parseToJsonElement(raw).jsonObject
-                }
-            } catch (_: Exception) {
+            val rawArgs = builder.args.toString()
+            var parseError: String? = null
+            val argsJson: JsonObject = if (rawArgs.isBlank()) {
                 buildJsonObject { }
+            } else {
+                try {
+                    Providers.json.parseToJsonElement(rawArgs).jsonObject
+                } catch (e: Exception) {
+                    // 参数 JSON 损坏时不能静默以空参数执行工具（必填参数的工具会被错误触发）；
+                    // 标记解析错误，由执行阶段把错误回报给模型令其重试。
+                    parseError = "Failed to parse tool arguments as JSON (raw: \"$rawArgs\"): ${e.message}"
+                    buildJsonObject { }
+                }
             }
             parts += ToolCallPart(
                 toolCallId = toolCallId,
                 toolName = toolName,
                 args = argsJson,
+                argumentsParseError = parseError,
             )
         }
 
@@ -201,6 +206,16 @@ private suspend fun executeToolCalls(toolCalls: List<ToolCallPart>, tools: List<
     }
 
 private suspend fun executeSingleToolCall(call: ToolCallPart, tools: List<Tool<*>>): ToolMessage {
+    // 参数解析失败的工具调用不执行，把错误作为工具结果回报给模型，模型可修正参数后重试
+    call.argumentsParseError?.let { parseError ->
+        return toolMessage(
+            toolCallId = call.toolCallId,
+            toolName = call.toolName,
+            result = JsonPrimitive(parseError),
+            isError = true,
+        )
+    }
+
     val match = tools.firstOrNull { it.name == call.toolName }
     if (match == null) {
         return toolMessage(
