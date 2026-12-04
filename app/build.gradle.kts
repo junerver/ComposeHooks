@@ -140,7 +140,7 @@ tasks.matching { it.name == "lintKotlinCommonMain" || it.name == "formatKotlinCo
 
 android {
     namespace = "xyz.junerver.composehooks"
-    compileSdk = 36
+    compileSdk = 37
 
     sourceSets["main"].manifest.srcFile("src/androidMain/AndroidManifest.xml")
     sourceSets["main"].res.srcDirs("src/androidMain/res")
