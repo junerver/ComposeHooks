@@ -32,8 +32,9 @@ Supported targets:
 - desktop (jvm)
 - iosarm64
 - iosimulatorarm64
-- iosx64
 - wasmJs (browser) — enables Compose Multiplatform on the Web (WASM), so downstream projects can run interactive previews in the browser. Available since `2.4.0`.
+
+> iOS is published for arm64 devices and Apple Silicon (arm64) simulators only. The `iosX64` target is not published, so Intel Mac simulators are not supported.
 
 
 ## About
@@ -369,9 +370,9 @@ If you are using ProGuard you might need to add the following option:
 ## Todo:
 
 - ~~KMP friendly~~
-- ~~CI~~
-- Unit Test
-- Complete documentation
+- ~~Unit tests~~ — 118 test files under `hooks`, line coverage ~80%
+- Make every CI job green again (see [open issues](https://github.com/junerver/ComposeHooks/issues))
+- Regenerate the API reference for `2.4.0` and keep it in sync with releases
 
 ## 参考/Thanks
 

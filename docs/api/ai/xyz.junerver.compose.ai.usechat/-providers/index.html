@@ -1,0 +1,321 @@
+<!doctype html>
+<html class="no-js" lang="en">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" charset="UTF-8">
+    <title>Providers</title>
+<link href="../../../images/logo-icon.svg" rel="icon" type="image/svg"><script>var pathToRoot = "../../../";</script>
+    <script>document.documentElement.classList.replace("no-js", "js");</script>
+    <script>const storage = localStorage.getItem("dokka-dark-mode")
+      if (storage == null) {
+        const osDarkSchemePreferred = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        if (osDarkSchemePreferred === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      } else {
+        const savedDarkMode = JSON.parse(storage)
+        if (savedDarkMode === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      }
+    </script>
+<script type="text/javascript" src="../../../scripts/sourceset_dependencies.js" async></script>
+<link href="../../../styles/style.css" rel="Stylesheet">
+<link href="../../../styles/main.css" rel="Stylesheet">
+<link href="../../../styles/prism.css" rel="Stylesheet">
+<link href="../../../styles/logo-styles.css" rel="Stylesheet">
+<link href="../../../ui-kit/ui-kit.min.css" rel="Stylesheet">
+<script type="text/javascript" src="../../../scripts/safe-local-storage_blocking.js"></script>
+<script type="text/javascript" src="../../../scripts/navigation-loader.js" async></script>
+<script type="text/javascript" src="../../../scripts/platform-content-handler.js" async></script>
+<script type="text/javascript" src="../../../scripts/main.js" defer></script>
+<script type="text/javascript" src="../../../scripts/prism.js" async></script>
+<script type="text/javascript" src="../../../ui-kit/ui-kit.min.js" defer></script></head>
+<body>
+<div class="root">
+    <header class="navigation theme-dark" id="navigation-wrapper" role="banner">
+<a class="library-name--link" href="../../../index.html" tabindex="1">
+                    ComposeHooks
+            </a>        <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle" type="button">Toggle table of contents
+        </button>
+        <div class="navigation-controls--break ui-kit_mobile-only"></div>
+        <div class="library-version" id="library-version">
+        </div>
+        <div class="navigation-controls">
+        <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
+                <button class="platform-tag platform-selector common-like" data-active="" aria-pressed="true" data-filter=":ai/commonMain">common</button>
+            <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
+                <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox" data-role="dropdown-toggle" aria-controls="platform-tags-listbox" aria-haspopup="listbox" aria-expanded="false" aria-label="Toggle source sets"></button>
+                <ul role="listbox" id="platform-tags-listbox" class="dropdown--list" data-role="dropdown-listbox" aria-label="Target filter">
+                    <div class="dropdown--header"><span>Target filter</span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close target filter">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                        <li role="option" class="dropdown--option platform-selector-option common-like" tabindex="0">
+                            <label class="checkbox">
+                                <input type="checkbox" class="checkbox--input" id=":ai/commonMain" data-filter=":ai/commonMain">
+                                <span class="checkbox--icon"></span>
+                                common
+                            </label>
+                        </li>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </ul>
+            <button class="navigation-controls--btn navigation-controls--btn_theme" id="theme-toggle-button" type="button">Switch theme
+            </button>
+            <div class="navigation-controls--btn navigation-controls--btn_search" id="searchBar" role="button">Search in
+                API
+            </div>
+        </div>
+    </header>
+    <div id="container">
+        <nav id="leftColumn" class="sidebar" data-item-type="SECTION" data-item-config="{&quot;defaultSize&quot;: 280, &quot;minSize&quot;: 200, &quot;maxSize&quot;: 400}">
+            <a class="toc--skip-link" href="#main">Skip to content</a>
+            <div class="dropdown theme-dark_mobile" data-role="dropdown" id="toc-dropdown">
+                <ul role="listbox" id="toc-listbox" class="dropdown--list dropdown--list_toc-list" data-role="dropdown-listbox" aria-label="Table of contents">
+                    <div class="dropdown--header">
+                            <span>
+                                    ComposeHooks
+                            </span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close table of contents">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                    <div class="sidebar--inner" id="sideMenu"></div>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </nav>
+        <div id="resizer" class="resizer" data-item-type="BAR"></div>
+        <div id="main" data-item-type="SECTION" role="main">
+<div class="main-content" data-page-type="classlike" id="content" pageids="ai::xyz.junerver.compose.ai.usechat/Providers///PointingToDeclaration//1356975923">
+  <div class="breadcrumbs"><a href="../../index.html">ai</a><span class="delimiter">/</span><a href="../index.html">xyz.junerver.compose.ai.usechat</a><span class="delimiter">/</span><span class="current">Providers</span></div>
+  <div class="cover ">
+    <h1 class="cover"><span><span>Providers</span></span></h1>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":ai/commonMain"><div class="symbol monospace"><span class="token keyword">sealed </span><span class="token keyword">class </span><a href="index.html">Providers</a> : <a href="../-chat-provider/index.html">ChatProvider</a></div><p class="paragraph">Pre-configured chat providers.</p><p class="paragraph">Most providers are OpenAI-compatible, using the same API format. Some providers (like Anthropic) require custom implementations.</p><h2 class="">Usage</h2><div class="sample-container"><pre><code class="block lang-kotlin" theme="idea">// Create a provider instance with API key<br>val provider = Providers.DeepSeek(apiKey = "sk-xxx")<br><br>useChat {<br>    this.provider = provider<br>}</code></pre><span class="copy-tooltip"><div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div><span class="copy-icon"></span></span></div><h4 class="tableheader">Inheritors</h4><div class="table"><div class="table-row table-row_content" data-filterable-current=":ai/commonMain" data-filterable-set=":ai/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-open-a-i-compatible/index.html">OpenAICompatible</a></div></span></div><div></div></div></div><div class="table-row table-row_content" data-filterable-current=":ai/commonMain" data-filterable-set=":ai/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-anthropic/index.html">Anthropic</a></div></span></div><div></div></div></div><div class="table-row table-row_content" data-filterable-current=":ai/commonMain" data-filterable-set=":ai/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-anthropic-compatible/index.html">AnthropicCompatible</a></div></span></div><div></div></div></div></div></div></div>
+  </div>
+  <div class="tabbedcontent">
+    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
+    <div class="tabs-section-body">
+      <div data-togglable="TYPE">
+        <h2 class="tableheader">Types</h2>
+        <div class="table"><a data-name="-12919387%2FClasslikes%2F1356975923" anchor-label="Anthropic" id="-12919387%2FClasslikes%2F1356975923" data-filterable-set=":ai/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":ai/commonMain" data-filterable-set=":ai/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-anthropic/index.html"><span><span>Anthropic</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-12919387%2FClasslikes%2F1356975923"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":ai/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-anthropic/index.html">Anthropic</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>apiKey<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>baseUrl<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"https://api.anthropic.com"</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>defaultModel<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"claude-sonnet-4-6"</span></span></span><span class="token punctuation">)</span> : <a href="index.html">Providers</a></div><div class="brief "><p class="paragraph">Anthropic Claude API.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-2017304527%2FClasslikes%2F1356975923" anchor-label="AnthropicCompatible" id="-2017304527%2FClasslikes%2F1356975923" data-filterable-set=":ai/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":ai/commonMain" data-filterable-set=":ai/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-anthropic-compatible/index.html"><span>Anthropic</span><wbr><span><span>Compatible</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2017304527%2FClasslikes%2F1356975923"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":ai/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-anthropic-compatible/index.html">AnthropicCompatible</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>baseUrl<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>defaultModel<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>apiKey<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">""</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>name<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"AnthropicCompatible"</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>apiKeyHeader<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"x-api-key"</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>apiKeyPrefix<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>anthropicVersion<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span><span class="token string">"2023-06-01"</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>chatEndpoint<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"/v1/messages"</span></span></span><span class="token punctuation">)</span> : <a href="index.html">Providers</a></div><div class="brief "><p class="paragraph">Anthropic-compatible Messages API provider.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-2029707771%2FClasslikes%2F1356975923" anchor-label="Companion" id="-2029707771%2FClasslikes%2F1356975923" data-filterable-set=":ai/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":ai/commonMain" data-filterable-set=":ai/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-companion/index.html"><span><span>Companion</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2029707771%2FClasslikes%2F1356975923"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":ai/commonMain"><div class="symbol monospace"><span class="token keyword">object </span><a href="-companion/index.html">Companion</a></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-333614464%2FClasslikes%2F1356975923" anchor-label="Custom" id="-333614464%2FClasslikes%2F1356975923" data-filterable-set=":ai/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":ai/commonMain" data-filterable-set=":ai/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-custom/index.html"><span><span>Custom</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-333614464%2FClasslikes%2F1356975923"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":ai/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-custom/index.html">Custom</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>name<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>baseUrl<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>defaultModel<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>apiKey<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">""</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>chatEndpoint<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"/chat/completions"</span></span></span><span class="token punctuation">)</span> : <a href="-open-a-i-compatible/index.html">Providers.OpenAICompatible</a></div><div class="brief "><p class="paragraph">Custom provider for OpenAI-compatible APIs.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1455019981%2FClasslikes%2F1356975923" anchor-label="DeepSeek" id="1455019981%2FClasslikes%2F1356975923" data-filterable-set=":ai/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":ai/commonMain" data-filterable-set=":ai/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-deep-seek/index.html"><span>Deep</span><wbr><span><span>Seek</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1455019981%2FClasslikes%2F1356975923"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":ai/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-deep-seek/index.html">DeepSeek</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>apiKey<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>baseUrl<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"https://api.deepseek.com"</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>defaultModel<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"deepseek-v4-flash"</span></span></span><span class="token punctuation">)</span> : <a href="-open-a-i-compatible/index.html">Providers.OpenAICompatible</a></div><div class="brief "><p class="paragraph">DeepSeek - OpenAI compatible</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="770130276%2FClasslikes%2F1356975923" anchor-label="Groq" id="770130276%2FClasslikes%2F1356975923" data-filterable-set=":ai/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":ai/commonMain" data-filterable-set=":ai/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-groq/index.html"><span><span>Groq</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="770130276%2FClasslikes%2F1356975923"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":ai/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-groq/index.html">Groq</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>apiKey<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>baseUrl<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"https://api.groq.com/openai/v1"</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>defaultModel<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"llama-3.1-70b-versatile"</span></span></span><span class="token punctuation">)</span> : <a href="-open-a-i-compatible/index.html">Providers.OpenAICompatible</a></div><div class="brief "><p class="paragraph">Groq - OpenAI compatible, fast inference</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="234256947%2FClasslikes%2F1356975923" anchor-label="MiMo" id="234256947%2FClasslikes%2F1356975923" data-filterable-set=":ai/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":ai/commonMain" data-filterable-set=":ai/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-mi-mo/index.html"><span>Mi</span><wbr><span><span>Mo</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="234256947%2FClasslikes%2F1356975923"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":ai/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-mi-mo/index.html">MiMo</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>apiKey<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>baseUrl<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"https://api.xiaomimimo.com/v1"</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>defaultModel<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"mimo-v2.5"</span></span></span><span class="token punctuation">)</span> : <a href="-open-a-i-compatible/index.html">Providers.OpenAICompatible</a></div><div class="brief "><p class="paragraph">Xiaomi MiMo - OpenAI compatible</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="791586742%2FClasslikes%2F1356975923" anchor-label="Moonshot" id="791586742%2FClasslikes%2F1356975923" data-filterable-set=":ai/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":ai/commonMain" data-filterable-set=":ai/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-moonshot/index.html"><span><span>Moonshot</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="791586742%2FClasslikes%2F1356975923"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":ai/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-moonshot/index.html">Moonshot</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>apiKey<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>baseUrl<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"https://api.moonshot.cn/v1"</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>defaultModel<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"kimi-k2.6"</span></span></span><span class="token punctuation">)</span> : <a href="-open-a-i-compatible/index.html">Providers.OpenAICompatible</a></div><div class="brief "><p class="paragraph">Moonshot (月之暗面) - OpenAI compatible</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1833049375%2FClasslikes%2F1356975923" anchor-label="OpenAI" id="1833049375%2FClasslikes%2F1356975923" data-filterable-set=":ai/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":ai/commonMain" data-filterable-set=":ai/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-open-a-i/index.html"><span>Open</span><wbr><span><span>AI</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1833049375%2FClasslikes%2F1356975923"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":ai/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-open-a-i/index.html">OpenAI</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>apiKey<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>baseUrl<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"https://api.openai.com/v1"</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>defaultModel<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"gpt-5.5"</span></span></span><span class="token punctuation">)</span> : <a href="-open-a-i-compatible/index.html">Providers.OpenAICompatible</a></div><div class="brief "><p class="paragraph">OpenAI official API</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1778118869%2FClasslikes%2F1356975923" anchor-label="OpenAICompatible" id="-1778118869%2FClasslikes%2F1356975923" data-filterable-set=":ai/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":ai/commonMain" data-filterable-set=":ai/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-open-a-i-compatible/index.html"><span>Open</span><wbr><span><span>AICompatible</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1778118869%2FClasslikes%2F1356975923"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":ai/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">class </span><a href="-open-a-i-compatible/index.html">OpenAICompatible</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>name<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>baseUrl<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>apiKey<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>defaultModel<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></span></span><span class="token punctuation">)</span> : <a href="index.html">Providers</a></div><div class="brief "><p class="paragraph">Base class for OpenAI-compatible providers.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1013232226%2FClasslikes%2F1356975923" anchor-label="Qwen" id="1013232226%2FClasslikes%2F1356975923" data-filterable-set=":ai/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":ai/commonMain" data-filterable-set=":ai/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-qwen/index.html"><span><span>Qwen</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1013232226%2FClasslikes%2F1356975923"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":ai/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-qwen/index.html">Qwen</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>apiKey<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>baseUrl<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"https://dashscope.aliyuncs.com/compatible-mode/v1"</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>defaultModel<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"qwen3.7-max"</span></span></span><span class="token punctuation">)</span> : <a href="-open-a-i-compatible/index.html">Providers.OpenAICompatible</a></div><div class="brief "><p class="paragraph">Qwen (通义千问) - OpenAI compatible</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-617670697%2FClasslikes%2F1356975923" anchor-label="Together" id="-617670697%2FClasslikes%2F1356975923" data-filterable-set=":ai/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":ai/commonMain" data-filterable-set=":ai/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-together/index.html"><span><span>Together</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-617670697%2FClasslikes%2F1356975923"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":ai/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-together/index.html">Together</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>apiKey<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>baseUrl<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"https://api.together.xyz/v1"</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>defaultModel<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"meta-llama/Llama-3.3-70B-Instruct-Turbo"</span></span></span><span class="token punctuation">)</span> : <a href="-open-a-i-compatible/index.html">Providers.OpenAICompatible</a></div><div class="brief "><p class="paragraph">Together AI - OpenAI compatible</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="525885777%2FClasslikes%2F1356975923" anchor-label="Zhipu" id="525885777%2FClasslikes%2F1356975923" data-filterable-set=":ai/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":ai/commonMain" data-filterable-set=":ai/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-zhipu/index.html"><span><span>Zhipu</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="525885777%2FClasslikes%2F1356975923"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":ai/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-zhipu/index.html">Zhipu</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>apiKey<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>baseUrl<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"https://open.bigmodel.cn/api/paas/v4"</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>defaultModel<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"glm-5.1"</span></span></span><span class="token punctuation">)</span> : <a href="-open-a-i-compatible/index.html">Providers.OpenAICompatible</a></div><div class="brief "><p class="paragraph">Zhipu GLM (智谱) - OpenAI compatible</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    <div class="footer">
+        <div class="footer--container">
+            <a href="#content" id="go-to-top-link" class="footer--button footer--button_go-to-top"></a>
+            <div class="footer--content">
+                <div>
+                    <span>Generated by </span>
+                    <a class="footer--link footer--link_external" href="https://github.com/Kotlin/dokka">
+                        Dokka
+                    </a>
+                    <div>© 2026 Copyright</div>
+                </div>
+            </div>
+        </div>
+    </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

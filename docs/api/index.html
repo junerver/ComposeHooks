@@ -1,45 +1,42 @@
 <!DOCTYPE html>
-<html class="no-js">
+<html class="no-js" lang="en">
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1" charset="UTF-8">
-    <title>hooks2</title>
+    <title>All modules</title>
     <link href="images/logo-icon.svg" rel="icon" type="image/svg">
-    <script>var pathToRoot = "";</script>
-    <script>document.documentElement.classList.replace("no-js","js");</script>
+        <script>var pathToRoot = "";</script>
+    <script>document.documentElement.classList.replace("no-js", "js");</script>
     <script>const storage = localStorage.getItem("dokka-dark-mode")
-    if (storage == null) {
+      if (storage == null) {
         const osDarkSchemePreferred = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
         if (osDarkSchemePreferred === true) {
-            document.getElementsByTagName("html")[0].classList.add("theme-dark")
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
         }
-    } else {
+      } else {
         const savedDarkMode = JSON.parse(storage)
-        if(savedDarkMode === true) {
-            document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        if (savedDarkMode === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
         }
-    }
+      }
     </script>
-<script type="text/javascript" src="https://unpkg.com/kotlin-playground@1/dist/playground.min.js" async="async"></script>
 <script type="text/javascript" src="scripts/sourceset_dependencies.js" async="async"></script>
 <link href="styles/style.css" rel="Stylesheet">
 <link href="styles/main.css" rel="Stylesheet">
 <link href="styles/prism.css" rel="Stylesheet">
 <link href="styles/logo-styles.css" rel="Stylesheet">
-<link href="styles/font-jb-sans-auto.css" rel="Stylesheet">
 <link href="ui-kit/ui-kit.min.css" rel="Stylesheet">
-<script type="text/javascript" src="scripts/clipboard.js" async="async"></script>
+<script type="text/javascript" src="scripts/safe-local-storage_blocking.js"></script>
 <script type="text/javascript" src="scripts/navigation-loader.js" async="async"></script>
 <script type="text/javascript" src="scripts/platform-content-handler.js" async="async"></script>
 <script type="text/javascript" src="scripts/main.js" defer="defer"></script>
 <script type="text/javascript" src="scripts/prism.js" async="async"></script>
 <script type="text/javascript" src="ui-kit/ui-kit.min.js" defer="defer"></script>
-<script type="text/javascript" src="scripts/symbol-parameters-wrapper_deferred.js" defer="defer"></script>
 </head>
 <body>
-    <div class="root">
-    <nav class="navigation theme-dark" id="navigation-wrapper">
-            <a class="library-name--link" href="index.html">
-                    hooks2
+<div class="root">
+    <header class="navigation theme-dark" id="navigation-wrapper" role="banner">
+            <a class="library-name--link" href="index.html" tabindex="1">
+                    ComposeHooks
             </a>
         <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle"
                 type="button">Toggle table of contents
@@ -48,45 +45,6 @@
         <div class="library-version" id="library-version">
         </div>
         <div class="navigation-controls">
-        <div class="filter-section filter-section_loading" id="filter-section">
-                <button class="platform-tag platform-selector jvm-like" data-active=""
-                        data-filter=":hooks/androidMain">android</button>
-                <button class="platform-tag platform-selector common-like" data-active=""
-                        data-filter=":hooks/commonMain">common</button>
-            <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
-                <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox"
-                        data-role="dropdown-toggle"
-                        aria-controls="platform-tags-listbox"
-                        aria-haspopup="listbox"
-                        aria-expanded="false"
-                        aria-label="Toggle source sets"
-                ></button>
-                <ul role="listbox" id="platform-tags-listbox" class="dropdown--list" data-role="dropdown-listbox">
-                    <div class="dropdown--header"><span>Platform filter</span>
-                        <button class="button" data-role="dropdown-toggle" aria-label="Close platform filter">
-                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
-                        </button>
-                    </div>
-                        <li role="option" class="dropdown--option platform-selector-option jvm-like" tabindex="0">
-                            <label class="checkbox">
-                                <input type="checkbox" class="checkbox--input" id=":hooks/androidMain"
-                                       data-filter=":hooks/androidMain"/>
-                                <span class="checkbox--icon"></span>
-                                android
-                            </label>
-                        </li>
-                        <li role="option" class="dropdown--option platform-selector-option common-like" tabindex="0">
-                            <label class="checkbox">
-                                <input type="checkbox" class="checkbox--input" id=":hooks/commonMain"
-                                       data-filter=":hooks/commonMain"/>
-                                <span class="checkbox--icon"></span>
-                                common
-                            </label>
-                        </li>
-                </ul>
-                <div class="dropdown--overlay"></div>
-            </div>
-        </div>
             <button class="navigation-controls--btn navigation-controls--btn_theme" id="theme-toggle-button"
                     type="button">Switch theme
             </button>
@@ -94,245 +52,73 @@
                 API
             </div>
         </div>
-    </nav>
-        <div id="container">
-            <div class="sidebar" id="leftColumn">
-                <div class="dropdown theme-dark_mobile" data-role="dropdown" id="toc-dropdown">
-                    <ul role="listbox" id="toc-listbox" class="dropdown--list dropdown--list_toc-list"
-                        data-role="dropdown-listbox">
-                        <div class="dropdown--header">
+    </header>
+    <div id="container">
+        <nav id="leftColumn" class="sidebar" data-item-type="SECTION" data-item-config='{"defaultSize": 280, "minSize": 200, "maxSize": 400}'>
+            <a class="toc--skip-link" href="#main">Skip to content</a>
+            <div class="dropdown theme-dark_mobile" data-role="dropdown" id="toc-dropdown">
+                <ul role="listbox" id="toc-listbox" class="dropdown--list dropdown--list_toc-list"
+                    data-role="dropdown-listbox" aria-label="Table of contents">
+                    <div class="dropdown--header">
                             <span>
-                                    hooks2
+                                    ComposeHooks
                             </span>
-                            <button class="button" data-role="dropdown-toggle" aria-label="Close table of contents">
-                                <i class="ui-kit-icon ui-kit-icon_cross"></i>
-                            </button>
-                        </div>
-                        <div class="sidebar--inner" id="sideMenu"></div>
-                    </ul>
-                    <div class="dropdown--overlay"></div>
-                </div>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close table of contents">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                    <div class="sidebar--inner" id="sideMenu"></div>
+                </ul>
+                <div class="dropdown--overlay"></div>
             </div>
-            <div id="main">
-<div class="main-content" id="content" pageIds="hooks2::////PointingToDeclaration//1119580740">
+        </nav>
+        <div id="resizer" class="resizer" data-item-type="BAR"></div>
+        <div id="main" data-item-type="SECTION" role="main">
+<div class="main-content" id="content" pageIds="ComposeHooks::.ext/allModules///PointingToDeclaration//0">
   <div class="breadcrumbs"></div>
   <div class="cover ">
-    <h1 class="cover"><span><span>hooks2</span></span></h1>
-  </div>
-  <h2 class="">Packages</h2>
-  <div class="table"><a data-name="1937369648%2FPackages%2F1119580740" anchor-label="xyz.junerver.compose.hooks" id="1937369648%2FPackages%2F1119580740" data-filterable-set=":hooks/androidMain,:hooks/commonMain"></a>
-    <div class="table-row" data-filterable-current=":hooks/androidMain,:hooks/commonMain" data-filterable-set=":hooks/androidMain,:hooks/commonMain">
-      <div>
+    <h2 class="">All modules:</h2>
+    <div class="table"><a data-name="-1546937811%2FMain%2F0" anchor-label="ai" id="-1546937811%2FMain%2F0" data-filterable-set=""></a>
+      <div class="table-row table-row_multimodule">
         <div class="main-subrow ">
-          <div class=""><span class="inline-flex">
-              <div><a href="hooks2/xyz.junerver.compose.hooks/index.html">xyz.junerver.compose.hooks</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1937369648%2FPackages%2F1119580740"></span>
+          <div class="w-100"><span class="inline-flex">
+              <div><a href="ai/index.html">ai</a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1546937811%2FMain%2F0"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
-          <div class="pull-right">
-            <div class="platform-tags no-gutters">
-              <div class="platform-tag jvm-like">android</div>
-              <div class="platform-tag common-like">common</div>
-            </div>
-          </div>
+          <div><span class="brief-comment"></span></div>
         </div>
-        <div></div>
       </div>
-    </div>
-<a data-name="-1628091791%2FPackages%2F775740265" anchor-label="xyz.junerver.compose.hooks.annotation" id="-1628091791%2FPackages%2F775740265" data-filterable-set=":hooks/commonMain"></a>
-    <div class="table-row" data-filterable-current=":hooks/commonMain" data-filterable-set=":hooks/commonMain">
-      <div>
+<a data-name="-862345453%2FMain%2F0" anchor-label="hooks2" id="-862345453%2FMain%2F0" data-filterable-set=""></a>
+      <div class="table-row table-row_multimodule">
         <div class="main-subrow ">
-          <div class=""><span class="inline-flex">
-              <div><a href="hooks2/xyz.junerver.compose.hooks.annotation/index.html">xyz.junerver.compose.hooks.annotation</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1628091791%2FPackages%2F775740265"></span>
+          <div class="w-100"><span class="inline-flex">
+              <div><a href="hooks/index.html">hooks2</a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-862345453%2FMain%2F0"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
-          <div class="pull-right">
-            <div class="platform-tags no-gutters">
-              <div class="platform-tag common-like">common</div>
-            </div>
-          </div>
+          <div><span class="brief-comment"></span></div>
         </div>
-        <div></div>
-      </div>
-    </div>
-<a data-name="1757629133%2FPackages%2F-241044143" anchor-label="xyz.junerver.compose.hooks.usedeviceinfo" id="1757629133%2FPackages%2F-241044143" data-filterable-set=":hooks/androidMain"></a>
-    <div class="table-row" data-filterable-current=":hooks/androidMain" data-filterable-set=":hooks/androidMain">
-      <div>
-        <div class="main-subrow ">
-          <div class=""><span class="inline-flex">
-              <div><a href="hooks2/xyz.junerver.compose.hooks.usedeviceinfo/index.html">xyz.junerver.compose.hooks.usedeviceinfo</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1757629133%2FPackages%2F-241044143"></span>
-                <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-              </span></span></div>
-          <div class="pull-right">
-            <div class="platform-tags no-gutters">
-              <div class="platform-tag jvm-like">android</div>
-            </div>
-          </div>
-        </div>
-        <div></div>
-      </div>
-    </div>
-<a data-name="1313765581%2FPackages%2F775740265" anchor-label="xyz.junerver.compose.hooks.useform" id="1313765581%2FPackages%2F775740265" data-filterable-set=":hooks/commonMain"></a>
-    <div class="table-row" data-filterable-current=":hooks/commonMain" data-filterable-set=":hooks/commonMain">
-      <div>
-        <div class="main-subrow ">
-          <div class=""><span class="inline-flex">
-              <div><a href="hooks2/xyz.junerver.compose.hooks.useform/index.html">xyz.junerver.compose.hooks.useform</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1313765581%2FPackages%2F775740265"></span>
-                <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-              </span></span></div>
-          <div class="pull-right">
-            <div class="platform-tags no-gutters">
-              <div class="platform-tag common-like">common</div>
-            </div>
-          </div>
-        </div>
-        <div></div>
-      </div>
-    </div>
-<a data-name="444004317%2FPackages%2F-241044143" anchor-label="xyz.junerver.compose.hooks.useidle" id="444004317%2FPackages%2F-241044143" data-filterable-set=":hooks/androidMain"></a>
-    <div class="table-row" data-filterable-current=":hooks/androidMain" data-filterable-set=":hooks/androidMain">
-      <div>
-        <div class="main-subrow ">
-          <div class=""><span class="inline-flex">
-              <div><a href="hooks2/xyz.junerver.compose.hooks.useidle/index.html">xyz.junerver.compose.hooks.useidle</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="444004317%2FPackages%2F-241044143"></span>
-                <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-              </span></span></div>
-          <div class="pull-right">
-            <div class="platform-tags no-gutters">
-              <div class="platform-tag jvm-like">android</div>
-            </div>
-          </div>
-        </div>
-        <div></div>
-      </div>
-    </div>
-<a data-name="-989581303%2FPackages%2F-241044143" anchor-label="xyz.junerver.compose.hooks.usenetwork" id="-989581303%2FPackages%2F-241044143" data-filterable-set=":hooks/androidMain"></a>
-    <div class="table-row" data-filterable-current=":hooks/androidMain" data-filterable-set=":hooks/androidMain">
-      <div>
-        <div class="main-subrow ">
-          <div class=""><span class="inline-flex">
-              <div><a href="hooks2/xyz.junerver.compose.hooks.usenetwork/index.html">xyz.junerver.compose.hooks.usenetwork</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-989581303%2FPackages%2F-241044143"></span>
-                <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-              </span></span></div>
-          <div class="pull-right">
-            <div class="platform-tags no-gutters">
-              <div class="platform-tag jvm-like">android</div>
-            </div>
-          </div>
-        </div>
-        <div></div>
-      </div>
-    </div>
-<a data-name="-1990001777%2FPackages%2F775740265" anchor-label="xyz.junerver.compose.hooks.useredux" id="-1990001777%2FPackages%2F775740265" data-filterable-set=":hooks/commonMain"></a>
-    <div class="table-row" data-filterable-current=":hooks/commonMain" data-filterable-set=":hooks/commonMain">
-      <div>
-        <div class="main-subrow ">
-          <div class=""><span class="inline-flex">
-              <div><a href="hooks2/xyz.junerver.compose.hooks.useredux/index.html">xyz.junerver.compose.hooks.useredux</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1990001777%2FPackages%2F775740265"></span>
-                <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-              </span></span></div>
-          <div class="pull-right">
-            <div class="platform-tags no-gutters">
-              <div class="platform-tag common-like">common</div>
-            </div>
-          </div>
-        </div>
-        <div></div>
-      </div>
-    </div>
-<a data-name="-740613846%2FPackages%2F775740265" anchor-label="xyz.junerver.compose.hooks.userequest" id="-740613846%2FPackages%2F775740265" data-filterable-set=":hooks/commonMain"></a>
-    <div class="table-row" data-filterable-current=":hooks/commonMain" data-filterable-set=":hooks/commonMain">
-      <div>
-        <div class="main-subrow ">
-          <div class=""><span class="inline-flex">
-              <div><a href="hooks2/xyz.junerver.compose.hooks.userequest/index.html">xyz.junerver.compose.hooks.userequest</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-740613846%2FPackages%2F775740265"></span>
-                <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-              </span></span></div>
-          <div class="pull-right">
-            <div class="platform-tags no-gutters">
-              <div class="platform-tag common-like">common</div>
-            </div>
-          </div>
-        </div>
-        <div></div>
-      </div>
-    </div>
-<a data-name="-1287591251%2FPackages%2F775740265" anchor-label="xyz.junerver.compose.hooks.userequest.utils" id="-1287591251%2FPackages%2F775740265" data-filterable-set=":hooks/commonMain"></a>
-    <div class="table-row" data-filterable-current=":hooks/commonMain" data-filterable-set=":hooks/commonMain">
-      <div>
-        <div class="main-subrow ">
-          <div class=""><span class="inline-flex">
-              <div><a href="hooks2/xyz.junerver.compose.hooks.userequest.utils/index.html">xyz.junerver.compose.hooks.userequest.utils</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1287591251%2FPackages%2F775740265"></span>
-                <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-              </span></span></div>
-          <div class="pull-right">
-            <div class="platform-tags no-gutters">
-              <div class="platform-tag common-like">common</div>
-            </div>
-          </div>
-        </div>
-        <div></div>
-      </div>
-    </div>
-<a data-name="-1608332278%2FPackages%2F-241044143" anchor-label="xyz.junerver.compose.hooks.usevibrate" id="-1608332278%2FPackages%2F-241044143" data-filterable-set=":hooks/androidMain"></a>
-    <div class="table-row" data-filterable-current=":hooks/androidMain" data-filterable-set=":hooks/androidMain">
-      <div>
-        <div class="main-subrow ">
-          <div class=""><span class="inline-flex">
-              <div><a href="hooks2/xyz.junerver.compose.hooks.usevibrate/index.html">xyz.junerver.compose.hooks.usevibrate</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1608332278%2FPackages%2F-241044143"></span>
-                <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-              </span></span></div>
-          <div class="pull-right">
-            <div class="platform-tags no-gutters">
-              <div class="platform-tag jvm-like">android</div>
-            </div>
-          </div>
-        </div>
-        <div></div>
-      </div>
-    </div>
-<a data-name="-1505077453%2FPackages%2F775740265" anchor-label="xyz.junerver.compose.hooks.utils" id="-1505077453%2FPackages%2F775740265" data-filterable-set=":hooks/commonMain"></a>
-    <div class="table-row" data-filterable-current=":hooks/commonMain" data-filterable-set=":hooks/commonMain">
-      <div>
-        <div class="main-subrow ">
-          <div class=""><span class="inline-flex">
-              <div><a href="hooks2/xyz.junerver.compose.hooks.utils/index.html">xyz.junerver.compose.hooks.utils</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1505077453%2FPackages%2F775740265"></span>
-                <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-              </span></span></div>
-          <div class="pull-right">
-            <div class="platform-tags no-gutters">
-              <div class="platform-tag common-like">common</div>
-            </div>
-          </div>
-        </div>
-        <div></div>
       </div>
     </div>
   </div>
 </div>
     <div class="footer">
-        <a href="#content" id="go-to-top-link" class="footer--button footer--button_go-to-top"></a>
-        <span>© 2025 Copyright</span>
-        <span class="pull-right">
-            <span>Generated by </span>
-            <a class="footer--link footer--link_external" href="https://github.com/Kotlin/dokka">
-                <span>dokka</span>
-            </a>
-        </span>
-    </div>
+        <div class="footer--container">
+            <a href="#content" id="go-to-top-link" class="footer--button footer--button_go-to-top"></a>
+            <div class="footer--content">
+                <div>
+                    <span>Generated by </span>
+                    <a class="footer--link footer--link_external" href="https://github.com/Kotlin/dokka">
+                        Dokka
+                    </a>
+                    <div>© 2026 Copyright</div>
+                </div>
             </div>
         </div>
     </div>
+        </div>
+    </div>
+</div>
 </body>
 </html>

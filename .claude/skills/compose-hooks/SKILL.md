@@ -20,13 +20,13 @@ ComposeHooks 是一个为 Jetpack Compose/Compose Multiplatform 设计的 Hooks 
 
 ## 平台支持
 
-库以 Kotlin Multiplatform 形式发布（artifact id `hooks2`），覆盖四个目标：
+库以 Kotlin Multiplatform 形式发布（artifact id `hooks2`），覆盖以下目标：
 
 | 平台 | target | 说明 |
 |---|---|---|
 | Android | `androidTarget` | 含平台专属 hooks（生物识别、网络、电池、传感器等） |
 | Desktop | `jvm` | 桌面专属 `useKeyPress` |
-| iOS | `iosArm64` / `iosSimulatorArm64` / `iosX64` | 状态/副作用/网络等通用 hooks |
+| iOS | `iosArm64` / `iosSimulatorArm64` | 状态/副作用/网络等通用 hooks（不发布 `iosX64`） |
 | Web | `wasmJs` (browser) | 自 `2.4.0` 起可用，用于在浏览器中运行 Compose 组件 |
 
 **wasmJs 注意事项**：

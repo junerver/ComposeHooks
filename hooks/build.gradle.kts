@@ -7,7 +7,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.maven.publish)
-//    alias(libs.plugins.dokka)
+    alias(libs.plugins.dokka)
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.jetbrains.compose)
     alias(libs.plugins.compose.compiler)
@@ -157,15 +157,12 @@ android {
     }
 }
 
-//dokka {
-//    dokkaPublications.html {
-//        outputDirectory.set(file("$rootDir/docs/api"))
-//    }
-//    dokkaPublications.configureEach {
-//        suppressInheritedMembers.set(true)
-//    }
-//    moduleName.set("hooks2")
-//}
+dokka {
+    dokkaPublications.html {
+        moduleName.set("hooks2")
+        suppressInheritedMembers.set(true)
+    }
+}
 
 tasks.register("verifyCoverageBaseline") {
     group = "verification"

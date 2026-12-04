@@ -13,6 +13,20 @@ plugins {
     alias(libs.plugins.compose.hot.reload) apply false
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.kover) apply false
+    alias(libs.plugins.dokka)
+}
+
+dependencies {
+    dokka(project(":hooks"))
+    dokka(project(":ai"))
+}
+
+dokka {
+    dokkaPublications.html {
+        moduleName.set("ComposeHooks")
+        outputDirectory.set(rootDir.resolve("docs/api"))
+        suppressInheritedMembers.set(true)
+    }
 }
 
 allprojects {
