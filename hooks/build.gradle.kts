@@ -45,6 +45,10 @@ kotlin {
     // JVM-only reflection helpers (asNoopFn/asSuspendNoopFn/checkIsLegalParameters)
     // are not part of this target by design.
     wasmJs {
+        // Compose 1.12.x requires an executable binary on wasmJs so the Skia
+        // runtime is bundled by webpack; without it the Compose UI test
+        // configuration check fails (CMP-4906).
+        binaries.executable()
         browser {
             testTask {
                 useKarma {
