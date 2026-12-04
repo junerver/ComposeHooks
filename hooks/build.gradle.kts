@@ -141,7 +141,7 @@ kotlin {
 
 android {
     namespace = "xyz.junerver.compose.hooks"
-    compileSdk = 36
+    compileSdk = 37
 
     sourceSets["main"].manifest.srcFile("src/androidMain/AndroidManifest.xml")
     sourceSets["main"].res.srcDirs("src/androidMain/res")
