@@ -175,7 +175,14 @@ internal fun <TParams, TData : Any> usePollingPlugin(options: UseRequestOptions<
         return useEmptyPlugin()
     }
     val lifecycleOwner = LocalLifecycleOwner.current
-    val initiallyInBackground = !lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+    // Read the initial lifecycle state through currentStateFlow: reading
+    // `lifecycle.currentState` directly in composition does not recompose on
+    // change and is flagged by LifecycleCurrentStateInComposition. Only the
+    // one-shot initial value is needed here — later transitions arrive through
+    // LifecycleResumeEffect below.
+    val initiallyInBackground = remember(lifecycleOwner) {
+        !lifecycleOwner.lifecycle.currentStateFlow.value.isAtLeast(Lifecycle.State.RESUMED)
+    }
     val pollingPlugin = remember(pollingInterval, pollingWhenHidden, pollingErrorRetryCount, lifecycleOwner) {
         PollingPlugin<TParams, TData>(initiallyInBackground)
     }
