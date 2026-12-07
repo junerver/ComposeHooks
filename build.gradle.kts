@@ -24,7 +24,10 @@ dependencies {
 dokka {
     dokkaPublications.html {
         moduleName.set("ComposeHooks")
-        outputDirectory.set(rootDir.resolve("docs/api"))
+        // Write generated docs into the build directory instead of the
+        // repository, so `docs/api` stays untracked and CI can deploy the
+        // artifact to GitHub Pages.
+        outputDirectory.set(layout.buildDirectory.dir("dokka/html"))
         suppressInheritedMembers.set(true)
     }
 }

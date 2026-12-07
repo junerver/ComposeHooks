@@ -8,20 +8,28 @@ on:
       - 'ai/src/**'
       - 'hooks/build.gradle.kts'
       - 'ai/build.gradle.kts'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
       - 'gradle/libs.versions.toml'
+      - 'gradle/wrapper/gradle-wrapper.properties'
+      - 'docs/index.html'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
-  group: docs-${{ github.ref }}
-  cancel-in-progress: true
+  group: pages
+  cancel-in-progress: false
 
 jobs:
-  api-reference:
+  build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,18 +45,31 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Generate API reference
-        run: |
-          rm -rf docs/api/hooks docs/api/hooks2 docs/api/ai
-          ./gradlew dokkaGeneratePublicationHtml --no-daemon
+        run: ./gradlew :dokkaGeneratePublicationHtml --no-daemon
 
-      - name: Commit regenerated docs
+      - name: Assemble site
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/api
-          if git diff --cached --quiet; then
-            echo "API reference is already up to date."
-            exit 0
-          fi
-          git commit -m "📝 [Docs]: Regenerate API reference"
-          git push
+          mkdir -p _site/api
+          cp docs/index.html _site/index.html
+          cp -R build/dokka/html/. _site/api/
+
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    if: github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

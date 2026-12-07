@@ -372,7 +372,7 @@ If you are using ProGuard you might need to add the following option:
 - ~~KMP friendly~~
 - ~~Unit tests~~ — 118 test files under `hooks`, line coverage ~80%
 - Make every CI job green again (see [open issues](https://github.com/junerver/ComposeHooks/issues))
-- Regenerate the API reference for `2.4.0` and keep it in sync with releases
+- API reference is built and deployed to GitHub Pages by CI
 
 ## 参考/Thanks
 

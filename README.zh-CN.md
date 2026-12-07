@@ -378,7 +378,7 @@ Editor - Inlay Hints - Types - Kotlin
 - ~~KMP friendly~~
 - ~~单元测试~~ —— `hooks` 下 118 个测试文件，行覆盖率约 80%
 - 修复 CI，让所有 job 恢复绿色（见 [issues](https://github.com/junerver/ComposeHooks/issues)）
-- 重新生成 `2.4.0` 的 API 文档，并与发布版本保持同步
+- API 文档由 CI 构建并部署到 GitHub Pages
 
 ## 参考
 
