@@ -73,7 +73,10 @@ private fun <T> undoReducer(preState: UndoState<T>, action: UndoAction): UndoSta
             if (past.isEmpty()) return preState
             preState.copy(
                 past = past.mutate {
-                    it.removeLast()
+                    // removeAt(lastIndex) instead of removeLast(): the latter
+                    // resolves to java.util.List#removeLast on Android API 35+,
+                    // which is unavailable on minSdk 24.
+                    it.removeAt(it.lastIndex)
                 },
                 present = past[past.size - 1],
                 future = persistentListOf(present) + future,
@@ -86,7 +89,10 @@ private fun <T> undoReducer(preState: UndoState<T>, action: UndoAction): UndoSta
                 past = past + present,
                 present = future[0],
                 future = future.mutate {
-                    it.removeFirst()
+                    // removeAt(0) instead of removeFirst(): the latter resolves
+                    // to java.util.List#removeFirst on Android API 35+, which is
+                    // unavailable on minSdk 24.
+                    it.removeAt(0)
                 },
             )
         }

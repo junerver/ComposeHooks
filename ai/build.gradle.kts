@@ -136,7 +136,7 @@ kotlin {
 
 android {
     namespace = "xyz.junerver.compose.ai"
-    compileSdk = 36
+    compileSdk = 37
 
     sourceSets["main"].manifest.srcFile("src/androidMain/AndroidManifest.xml")
 
