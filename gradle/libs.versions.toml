@@ -1,14 +1,14 @@
 [versions]
-agp = "8.13.2"
-kotlin = "2.3.21"
-ksp = "2.3.13"
+agp = "9.5.2"
+kotlin = "2.4.21"
+ksp = "2.3.14"
 kover = "0.9.11"
 
-arrowCore = "2.1.2"
+arrowCore = "2.3.0"
 kotlin-multiplatform-appdirs = "1.1.1"
 ktor = "3.6.1"
 mmkv-kotlin = "1.3.3"
-logback-classic = "1.6.6"
+logback-classic = "1.6.8"
 
 android-appcompat = "1.8.0"
 activity-compose = "1.13.0"
@@ -17,14 +17,14 @@ android-biometric = "1.2.0-alpha05"
 compose-navigation = "2.10.0"
 compose-lifecycle = "2.11.0"
 
-compose-plugin = "1.11.1"
-compose-hot-reload = "1.1.1"
+compose-plugin = "1.12.2"
+compose-hot-reload = "1.3.0"
 material-icons = "1.7.3"
 kotlinx-datetime = "0.8.0"
-kotlinx-collections-immutable = "0.4.0"
+kotlinx-collections-immutable = "0.5.2"
 kotlinx-coroutines = "1.11.0"
 kotlinx-atomicfu = "0.33.0"
-kotlinx-serialization-json = "1.12.0"
+kotlinx-serialization-json = "1.13.0"
 kotlinx-schema-annotations = "0.0.2"
 
 slf4j-android = "1.7.36"
@@ -89,9 +89,9 @@ ktor-client-mock = { group = "io.ktor", name = "ktor-client-mock", version.ref =
 android-application = { id = "com.android.application", version.ref = "agp" }
 jetbrains-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 android-library = { id = "com.android.library", version.ref = "agp" }
-maven-publish = { id = "com.vanniktech.maven.publish", version = "0.33.0" }
+maven-publish = { id = "com.vanniktech.maven.publish", version = "0.37.0" }
     kotlinter = { id = "org.jmailen.kotlinter", version = "5.3.0" }
-dokka = { id = "org.jetbrains.dokka", version = "2.0.0" }
+dokka = { id = "org.jetbrains.dokka", version = "2.3.0" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 jetbrains-compose = { id = "org.jetbrains.compose", version.ref = "compose-plugin" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
