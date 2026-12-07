@@ -32,8 +32,9 @@ implementation("xyz.junerver.compose:hooks2:<latest_release>")
 - desktop（jvm）
 - iosarm64
 - iosimulatorarm64
-- iosx64
 - wasmJs（browser）—— 在 Web（WASM）上启用 Compose Multiplatform，下游项目可在浏览器中运行可交互预览。自 `2.4.0` 起可用。
+
+> iOS 仅发布 arm64 设备与 Apple Silicon（arm64）模拟器产物，不发布 `iosX64`，因此不支持 Intel Mac 模拟器。
 
 ## 简介
 
@@ -375,9 +376,9 @@ Editor - Inlay Hints - Types - Kotlin
 ## Todo:
 
 - ~~KMP friendly~~
-- ~~CI~~
-- Unit Test
-- Complete documentation
+- ~~单元测试~~ —— `hooks` 下 118 个测试文件，行覆盖率约 80%
+- 修复 CI，让所有 job 恢复绿色（见 [issues](https://github.com/junerver/ComposeHooks/issues)）
+- API 文档由 CI 构建并部署到 GitHub Pages
 
 ## 参考
 

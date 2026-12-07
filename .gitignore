@@ -38,6 +38,9 @@ google-services.json
 # Android Profiling
 *.hprof
 
+# GitHub Pages build output
+_site/
+
 /.kotlin/
 /app/src/commonMain/kotlin/xyz/junerver/composehooks/secret.kt
 docs/blog/**

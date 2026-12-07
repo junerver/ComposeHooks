@@ -4,7 +4,7 @@
 
 ComposeHooks 是一个 Kotlin Multiplatform 库，在 Jetpack Compose 中提供 React 风格的 Hooks。灵感来自 [alibaba/hooks](https://github.com/alibaba/hooks)。
 
-**支持平台**: Android, Desktop (JVM), iOS (arm64, x64, simulator-arm64), Web (wasmJs browser，自 2.4.0-beta-1)
+**支持平台**: Android, Desktop (JVM), iOS (arm64, simulator-arm64), Web (wasmJs browser，自 2.4.0-beta-1)。不发布 `iosX64`，Intel Mac 模拟器不受支持。
 
 **Artifact**: `xyz.junerver.compose:hooks2:<version>`
 
