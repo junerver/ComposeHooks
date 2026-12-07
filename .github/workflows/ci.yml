@@ -24,7 +24,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Run static checks
-        run: ./gradlew :hooks:runQualityChecks --no-daemon
+        run: ./gradlew :hooks:runQualityChecks :ai:runQualityChecks --no-daemon
 
   tests:
     runs-on: ubuntu-latest
