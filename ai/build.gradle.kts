@@ -209,6 +209,19 @@ tasks.register("runCoverageChecks") {
     dependsOn("allTests", "koverXmlReport", "verifyCoverageBaseline")
 }
 
+tasks.register("runQualityChecks") {
+    group = "verification"
+    description = "Run static checks for main and test sources across targets."
+    dependsOn(
+        "lintKotlinCommonMain",
+        "lintKotlinAndroidMain",
+        "lintKotlinDesktopMain",
+        "lintKotlinWasmJsMain",
+        "lintKotlinIosMain",
+        "lintKotlinCommonTest",
+    )
+}
+
 dokka {
     dokkaPublications.html {
         moduleName.set("ai")
