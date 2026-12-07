@@ -233,8 +233,13 @@ tasks.register("runCoverageChecks") {
 
 tasks.register("runQualityChecks") {
     group = "verification"
-    description = "Run scoped static checks for baseline test/quality tasks."
+    description = "Run static checks for main and test sources across targets."
     dependsOn(
+        "lintKotlinCommonMain",
+        "lintKotlinAndroidMain",
+        "lintKotlinDesktopMain",
+        "lintKotlinWasmJsMain",
+        "lintKotlinIosMain",
         "lintKotlinCommonTest",
         "lintKotlinAndroidUnitTest",
         "lintKotlinAndroidInstrumentedTest",
