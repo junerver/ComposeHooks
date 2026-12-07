@@ -1,9 +1,12 @@
 name: Publish
 
+# Only version tags may publish. Anything else (backup tags, wip, dates, legacy
+# `hooks2_x.y.z` names) must not reach Maven Central, where releases are permanent.
 on:
     push:
         tags:
-            - '**'
+            - 'v[0-9]+.[0-9]+.[0-9]+'
+            - 'v[0-9]+.[0-9]+.[0-9]+-*'
 
 env:
     ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.SONATYPE_USERNAME }}
@@ -42,7 +45,31 @@ jobs:
                       ~/.konan
                   key: ${{ runner.os }}-gradle-${{ hashFiles('*.gradle.kts') }}
 
+            - name: Verify tag matches VERSION_NAME
+              run: |
+                  tag_version="${GITHUB_REF_NAME#v}"
+                  version_name="$(sed -n 's/^VERSION_NAME=//p' gradle.properties | tr -d '\r' | head -n 1)"
+                  echo "Tag version:  ${tag_version}"
+                  echo "VERSION_NAME: ${version_name}"
+                  if [ -z "${version_name}" ]; then
+                      echo "::error::VERSION_NAME is missing from gradle.properties"
+                      exit 1
+                  fi
+                  if [ "${tag_version}" != "${version_name}" ]; then
+                      echo "::error::Tag ${GITHUB_REF_NAME} does not match VERSION_NAME=${version_name}. Bump VERSION_NAME before tagging."
+                      exit 1
+                  fi
+
+            - name: Verify release readiness
+              run: ./gradlew :hooks:verifyReleaseReadiness --no-daemon
+
             - name: Publish to MavenCentral
               run: |
-                  ./gradlew :hooks:publishAllPublicationsToMavenCentralRepository
-                  ./gradlew :ai:publishAllPublicationsToMavenCentralRepository
+                  ./gradlew :hooks:publishAllPublicationsToMavenCentralRepository --no-daemon \
+                      -PmavenCentralPublishing=true \
+                      -PsignAllPublications=true \
+                      -PmavenCentralAutomaticPublishing=true
+                  ./gradlew :ai:publishAllPublicationsToMavenCentralRepository --no-daemon \
+                      -PmavenCentralPublishing=true \
+                      -PsignAllPublications=true \
+                      -PmavenCentralAutomaticPublishing=true
