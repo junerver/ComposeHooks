@@ -127,6 +127,23 @@ Adds comprehensive examples for useRequest and useForm hooks.
 - Ensure all tests pass
 - Update relevant documentation if necessary
 
+## Release Process
+
+Releases are published to Maven Central by the `Publish` workflow (`.github/workflows/publish.yml`), which runs **only on version tags**.
+
+### Tag naming convention
+
+- Allowed release tags: `vX.Y.Z` and `vX.Y.Z-<pre-release>` — for example `v2.4.0`, `v2.4.0-beta-2`.
+- Any other tag (backup tags such as `backup-before-agp9`, `wip`, dates, or legacy names such as `hooks2_2.2.1`) does not trigger the workflow and must not be used for releases.
+- The tag version must exactly match `VERSION_NAME` in `gradle.properties` (ignoring the leading `v`). The workflow fails before any upload when they differ.
+
+### Publishing
+
+1. Bump `VERSION_NAME` in `gradle.properties` and merge the release commit to `master`.
+2. Create and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. The workflow verifies the tag against `VERSION_NAME`, runs `:hooks:verifyReleaseReadiness`, then publishes the `hooks` and `ai` modules.
+4. The publishing switches (`mavenCentralPublishing`, `signAllPublications`, `mavenCentralAutomaticPublishing`) are `false` by default in `gradle.properties`. The workflow enables them with `-P` flags plus the repository secrets; local publishing requires opting in explicitly.
+
 ## Development Guidelines
 
 ### Hook Development Standards
