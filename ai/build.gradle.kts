@@ -207,3 +207,16 @@ tasks.register("runCoverageChecks") {
     description = "Run tests and validate minimum code coverage baseline."
     dependsOn("allTests", "koverXmlReport", "verifyCoverageBaseline")
 }
+
+tasks.register("runQualityChecks") {
+    group = "verification"
+    description = "Run static checks for main and test sources across targets."
+    dependsOn(
+        "lintKotlinCommonMain",
+        "lintKotlinAndroidMain",
+        "lintKotlinDesktopMain",
+        "lintKotlinWasmJsMain",
+        "lintKotlinIosMain",
+        "lintKotlinCommonTest",
+    )
+}
