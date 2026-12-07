@@ -1,5 +1,5 @@
 [versions]
-agp = "9.5.2"
+agp = "9.5.3"
 kotlin = "2.4.21"
 ksp = "2.3.14"
 kover = "0.9.11"
@@ -12,7 +12,7 @@ logback-classic = "1.6.8"
 
 android-appcompat = "1.8.0"
 activity-compose = "1.13.0"
-android-biometric = "1.2.0-alpha05"
+android-biometric = "1.4.0"
 
 compose-navigation = "2.10.0"
 compose-lifecycle = "2.11.0"
