@@ -45,6 +45,9 @@ jobs:
       - name: Run tests with coverage gate
         run: ./gradlew :hooks:runCoverageChecks --no-daemon
 
+      - name: Run ai module tests
+        run: ./gradlew :ai:desktopTest --no-daemon
+
   build:
     runs-on: ubuntu-latest
     steps:
