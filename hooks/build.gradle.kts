@@ -45,6 +45,10 @@ kotlin {
     // JVM-only reflection helpers (asNoopFn/asSuspendNoopFn/checkIsLegalParameters)
     // are not part of this target by design.
     wasmJs {
+        // Compose 1.12.x requires an executable binary on wasmJs so the Skia
+        // runtime is bundled by webpack; without it the Compose UI test
+        // configuration check fails (CMP-4906).
+        binaries.executable()
         browser {
             testTask {
                 useKarma {
@@ -141,7 +145,7 @@ kotlin {
 
 android {
     namespace = "xyz.junerver.compose.hooks"
-    compileSdk = 36
+    compileSdk = 37
 
     sourceSets["main"].manifest.srcFile("src/androidMain/AndroidManifest.xml")
     sourceSets["main"].res.srcDirs("src/androidMain/res")
@@ -229,8 +233,13 @@ tasks.register("runCoverageChecks") {
 
 tasks.register("runQualityChecks") {
     group = "verification"
-    description = "Run scoped static checks for baseline test/quality tasks."
+    description = "Run static checks for main and test sources across targets."
     dependsOn(
+        "lintKotlinCommonMain",
+        "lintKotlinAndroidMain",
+        "lintKotlinDesktopMain",
+        "lintKotlinWasmJsMain",
+        "lintKotlinIosMain",
         "lintKotlinCommonTest",
         "lintKotlinAndroidUnitTest",
         "lintKotlinAndroidInstrumentedTest",
