@@ -632,6 +632,186 @@ class UseRequestLoadingDelayTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
+    fun cache_request_failure_counts_a_miss_and_one_remote_call() = runComposeUiTest {
+        val diag = LoadingDelayDiagnostics("cache_request_failure_counts_a_miss_and_one_remote_call")
+        diag.attachDebug()
+        mainClock.autoAdvance = false
+        val cacheKey = uniqueCacheKey("cache-failure")
+        val callCount = AtomicInteger(0)
+        lateinit var holder: RequestHolder<String, Int>
+        setContent {
+            holder = useRequest(
+                requestFn = { _: String ->
+                    callCount.incrementAndGet()
+                    error("boom")
+                },
+                optionsOf = {
+                    manual = true
+                    this.cacheKey = cacheKey
+                    staleTime = 10.seconds
+                },
+            )
+            Text("error=${holder.error.value?.message}")
+        }
+
+        settle("initial", diag, holder, callCount.get())
+        runOnIdle {
+            diag.onRequest()
+            holder.request("abc")
+        }
+        advance("after-failure", diag, holder, callCount.get(), 1)
+        advance("after-failure-settled", diag, holder, callCount.get(), 100)
+
+        checkpointDiag("after-failure", diag, holder, callCount.get(), callCount.get() == 1, "expected one requestFn call")
+        checkpointDiag("after-failure", diag, holder, callCount.get(), diag.cacheMissCount == 1, "a failed request is a cache miss")
+        checkpointDiag("after-failure", diag, holder, callCount.get(), diag.cacheHitCount == 0, "a failed request must not count as a hit")
+        checkpointDiag("after-failure", diag, holder, callCount.get(), diag.coalescedCount == 0, "no coalescing without a second holder")
+        checkpointDiag("after-failure", diag, holder, callCount.get(), diag.remoteStartCount == 1, "expected one remote start")
+        checkpointDiag(
+            "after-failure",
+            diag,
+            holder,
+            callCount.get(),
+            holder.error.value?.message == "boom",
+            "expected the failure to reach the holder",
+        )
+        checkpointDiag("after-failure", diag, holder, callCount.get(), !holder.isLoading.value)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun inflight_coalesced_failure_propagates_to_both_holders() = runComposeUiTest {
+        val diag = LoadingDelayDiagnostics("inflight_coalesced_failure_propagates_to_both_holders")
+        diag.attachDebug()
+        mainClock.autoAdvance = false
+        val cacheKey = uniqueCacheKey("cache-coalesced-failure")
+        val gate = CompletableDeferred<Unit>()
+        val callCount = AtomicInteger(0)
+        lateinit var first: RequestHolder<String, Int>
+        lateinit var second: RequestHolder<String, Int>
+        setContent {
+            first = useRequest(
+                requestFn = { _: String ->
+                    callCount.incrementAndGet()
+                    gate.await()
+                    error("boom")
+                },
+                optionsOf = {
+                    manual = true
+                    this.cacheKey = cacheKey
+                    staleTime = 10.seconds
+                },
+            )
+            second = useRequest(
+                requestFn = { _: String ->
+                    callCount.incrementAndGet()
+                    gate.await()
+                    error("boom")
+                },
+                optionsOf = {
+                    manual = true
+                    this.cacheKey = cacheKey
+                    staleTime = 10.seconds
+                },
+            )
+            Text("first=${first.error.value?.message} second=${second.error.value?.message}")
+        }
+
+        settle("initial", diag, first, callCount.get())
+        runOnIdle {
+            diag.onRequest()
+            first.request("abc")
+        }
+        advance("first-request", diag, first, callCount.get(), 1)
+        runOnIdle {
+            diag.onRequest()
+            second.request("abc")
+        }
+        advance("coalesced-request", diag, second, callCount.get(), 1)
+        checkpointDiag("coalesced-request", diag, second, callCount.get(), diag.coalescedCount == 1, "expected coalescing")
+        checkpointDiag("coalesced-request", diag, second, callCount.get(), diag.remoteStartCount == 1, "expected one remote start")
+        checkpointDiag("coalesced-request", diag, second, callCount.get(), callCount.get() == 1, "expected one requestFn call")
+
+        gate.complete(Unit)
+        advance("after-failure", diag, first, callCount.get(), 1)
+        advance("after-failure-settled", diag, first, callCount.get(), 100)
+
+        checkpointDiag("after-failure", diag, first, callCount.get(), diag.cacheHitCount == 0, "a failed request must not count as a hit")
+        checkpointDiag("after-failure", diag, first, callCount.get(), diag.coalescedCount == 1, "coalescing count must stay 1")
+        checkpointDiag("after-failure", diag, first, callCount.get(), diag.remoteStartCount == 1, "expected one remote start")
+        checkpointDiag(
+            "after-failure",
+            diag,
+            first,
+            callCount.get(),
+            first.error.value?.message == "boom",
+            "owner must observe the failure",
+        )
+        checkpointDiag(
+            "after-failure",
+            diag,
+            second,
+            callCount.get(),
+            second.error.value?.message == "boom",
+            "the coalesced waiter must observe the same failure",
+        )
+        checkpointDiag("after-failure", diag, first, callCount.get(), !first.isLoading.value)
+        checkpointDiag("after-failure", diag, second, callCount.get(), !second.isLoading.value)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun retry_after_failure_is_a_cache_miss_with_a_new_remote_call() = runComposeUiTest {
+        val diag = LoadingDelayDiagnostics("retry_after_failure_is_a_cache_miss_with_a_new_remote_call")
+        diag.attachDebug()
+        mainClock.autoAdvance = false
+        val cacheKey = uniqueCacheKey("cache-retry-after-failure")
+        val attempt = AtomicInteger(0)
+        val callCount = AtomicInteger(0)
+        lateinit var holder: RequestHolder<String, Int>
+        setContent {
+            holder = useRequest(
+                requestFn = { params: String ->
+                    callCount.incrementAndGet()
+                    if (attempt.incrementAndGet() == 1) error("boom")
+                    params.length
+                },
+                optionsOf = {
+                    manual = true
+                    this.cacheKey = cacheKey
+                    staleTime = 10.seconds
+                },
+            )
+            Text("data=${holder.data.value} error=${holder.error.value?.message}")
+        }
+
+        settle("initial", diag, holder, callCount.get())
+        runOnIdle {
+            diag.onRequest()
+            holder.request("abc")
+        }
+        advance("first-failure", diag, holder, callCount.get(), 1)
+        checkpointDiag("first-failure", diag, holder, callCount.get(), holder.error.value?.message == "boom", "expected failure")
+        checkpointDiag("first-failure", diag, holder, callCount.get(), diag.cacheMissCount == 1, "first attempt is a miss")
+        checkpointDiag("first-failure", diag, holder, callCount.get(), diag.remoteStartCount == 1, "expected one remote start")
+
+        runOnIdle {
+            diag.onRequest()
+            holder.request("abc")
+        }
+        advance("retry", diag, holder, callCount.get(), 1)
+        checkpointDiag("retry", diag, holder, callCount.get(), callCount.get() == 2, "retry must run requestFn again")
+        checkpointDiag("retry", diag, holder, callCount.get(), diag.cacheMissCount == 2, "retry after a failure must be a cache miss")
+        checkpointDiag("retry", diag, holder, callCount.get(), diag.cacheHitCount == 0, "retry must not reuse a hit")
+        checkpointDiag("retry", diag, holder, callCount.get(), diag.coalescedCount == 0, "retry must not be coalesced")
+        checkpointDiag("retry", diag, holder, callCount.get(), diag.remoteStartCount == 2, "retry must start a new remote call")
+        checkpointDiag("retry", diag, holder, callCount.get(), holder.data.value == 3, "retry must populate data")
+        checkpointDiag("retry", diag, holder, callCount.get(), holder.error.value == null, "a successful retry must clear the error")
+        checkpointDiag("retry", diag, holder, callCount.get(), !holder.isLoading.value)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
     fun cancel_clears_pending_delayed_loading() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("cancel_clears_pending_delayed_loading")
         diag.attachDebug()
