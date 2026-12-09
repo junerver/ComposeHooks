@@ -29,6 +29,22 @@ import xyz.junerver.compose.hooks.userequest.useRequest
   Version: v1.0
 */
 class UseRequestLoadingDelayTest {
+    private companion object {
+        /**
+         * Monotonic per-JVM counter for cache keys.
+         *
+         * `System.currentTimeMillis()` was used here to build unique keys, but two
+         * test methods (or two runs of the same method) could land in the same
+         * millisecond, share a `CacheManager` entry and silently take the cache-hit
+         * path. That flip changes when `isLoading` becomes true and makes the
+         * virtual-clock assertions fail intermittently. A counter is unique for the
+         * whole test JVM, so a key never collides.
+         */
+        private val cacheKeySequence = AtomicInteger(0)
+
+        private fun uniqueCacheKey(prefix: String): String = "$prefix-${cacheKeySequence.incrementAndGet()}"
+    }
+
     private suspend fun waitForCondition(maxAttempts: Int = 80, delayMs: Long = 20, condition: () -> Boolean): Boolean {
         repeat(maxAttempts) {
             if (condition()) return true
@@ -88,7 +104,7 @@ class UseRequestLoadingDelayTest {
     @Test
     fun cache_miss_respects_loading_delay() = runComposeUiTest {
         mainClock.autoAdvance = false
-        val cacheKey = "loading-delay-cache-miss-${System.currentTimeMillis()}"
+        val cacheKey = uniqueCacheKey("loading-delay-cache-miss")
         val gate = CompletableDeferred<Unit>()
         val callCount = AtomicInteger(0)
         lateinit var holder: RequestHolder<String, Int>
@@ -184,7 +200,7 @@ class UseRequestLoadingDelayTest {
     @Test
     fun fresh_cache_hit_never_leaves_a_delayed_loading_timer() = runComposeUiTest {
         mainClock.autoAdvance = false
-        val cacheKey = "loading-delay-fresh-cache-${System.currentTimeMillis()}"
+        val cacheKey = uniqueCacheKey("loading-delay-fresh-cache")
         val callCount = AtomicInteger(0)
         lateinit var holder: RequestHolder<String, Int>
         setContent {
