@@ -28,10 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stabilized table rows, table requests, state machine, sensor, biometric and key-press hooks.
 - Retired stale empty `useRequest` plugins and disposed their scopes.
 - Allow nullable values in `useUndo` history.
+- `LoadingDelayTimer` now guards its scheduled job with a lock, so concurrent schedules cannot leave more than one pending timer.
+- Loading-delay UI tests poll the virtual clock instead of assuming a fixed advance budget, and use process-unique cache keys, removing the flaky failures on loaded CI runners.
 
 ### Testing
 
 - Added multiplatform contract tests for state, toggle, update, tuple and table hooks; line coverage stays around 80%.
+- CI `build` job now runs `:hooks:assemble` instead of `:hooks:build`, so the suite is no longer executed twice in parallel.
 
 ## [2.3.0] - 2026-06-17
 

@@ -2,6 +2,7 @@ package xyz.junerver.compose.hooks.test
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -76,6 +77,7 @@ class LoadingDelayTimerTest {
     fun concurrent_schedules_leave_only_one_pending_task() = runTest {
         val timer = LoadingDelayTimer()
         val timerScope = this
+        // schedule() 被 100 个 Dispatchers.Default 线程并发调用；回调本身在测试调度器上串行执行。
         val calls = mutableListOf<Int>()
 
         (0 until 100).map { value ->
@@ -86,6 +88,7 @@ class LoadingDelayTimerTest {
 
         advanceTimeBy(100)
         runCurrent()
-        assertEquals(1, calls.size)
+        assertEquals(1, calls.size, "Only the newest scheduled task may fire, got $calls")
+        assertTrue(calls.single() in 0 until 100, "Unexpected callback payload: $calls")
     }
 }

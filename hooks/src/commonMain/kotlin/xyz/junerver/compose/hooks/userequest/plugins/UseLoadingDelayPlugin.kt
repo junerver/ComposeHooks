@@ -3,6 +3,8 @@ package xyz.junerver.compose.hooks.userequest.plugins
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import kotlin.time.Duration
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -37,25 +39,47 @@ internal class LoadingDelayTimer {
         var job: Job? = null
     }
 
-    private val scheduledTask = MutableStateFlow<ScheduledTask?>(null)
+    // 所有对 [currentTask] 与其 job 的读写都在该锁内完成。此前 job 是普通 var，
+    // 由调度线程在锁外赋值、被 cancel() 从其他线程读取，缺少 happens-before，
+    // 并发 schedule 时可能漏取消旧任务，导致多个 loading 定时器同时触发。
+    private val lock = SynchronizedObject()
+    private var currentTask: ScheduledTask? = null
 
     fun schedule(scope: CoroutineScope, delayDuration: Duration, block: suspend () -> Unit) {
         val task = ScheduledTask()
-        scheduledTask.getAndUpdate { task }?.job?.cancel()
+        val previousJob = synchronized(lock) {
+            currentTask.also { currentTask = task }?.job
+        }
+        // 旧任务的 job 若尚未赋值，它会在自己的尾部检查中发现已不是 current 而自行取消。
+        previousJob?.cancel()
         val job = scope.launch {
             delay(delayDuration)
-            if (!scheduledTask.compareAndSet(task, null)) return@launch
-            // CAS 成功后仍需复查协程活性：cancel() 可能恰好在 CAS 与 block() 之间标记取消，
+            if (!claim(task)) return@launch
+            // 抢占成功后仍需复查协程活性：cancel() 可能恰好在抢占与 block() 之间标记取消，
             // 否则 loading=true 会在取消之后落地，导致 loading 永久卡住。
             if (!isActive) return@launch
             block()
         }
-        task.job = job
-        if (scheduledTask.value !== task) job.cancel()
+        val cancelImmediately = synchronized(lock) {
+            task.job = job
+            currentTask !== task
+        }
+        if (cancelImmediately) job.cancel()
+    }
+
+    /** 仅当 [task] 仍是当前任务时才清空它，保证只有一个定时器能执行 block。 */
+    private fun claim(task: ScheduledTask): Boolean = synchronized(lock) {
+        if (currentTask === task) {
+            currentTask = null
+            true
+        } else {
+            false
+        }
     }
 
     fun cancel() {
-        scheduledTask.getAndUpdate { null }?.job?.cancel()
+        val previousJob = synchronized(lock) { currentTask.also { currentTask = null }?.job }
+        previousJob?.cancel()
     }
 }
 
