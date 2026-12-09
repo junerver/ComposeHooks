@@ -8,7 +8,6 @@ import androidx.compose.ui.test.runComposeUiTest
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
-import kotlin.test.assertFalse
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -16,6 +15,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import xyz.junerver.compose.hooks.userequest.RequestHolder
+import xyz.junerver.compose.hooks.userequest.plugins.LoadingDelayTimerDebug
 import xyz.junerver.compose.hooks.userequest.useRequest
 
 /*
@@ -29,28 +29,42 @@ import xyz.junerver.compose.hooks.userequest.useRequest
 /**
  * Diagnostics harness for the loading-delay timing tests (experiment branch only).
  *
- * Every assertion goes through [checkpointDiag], which records one timeline sample
- * before evaluating the condition. When an assertion fails the resulting message
- * contains the whole timeline instead of only the assert expression, so a flaky
- * failure can be attributed to a specific checkpoint:
+ * Records two streams and prints them merged and ordered by wall-clock time:
  *
- * - `vclock`   – `mainClock.currentTime`, the Compose virtual clock the delayed timer
- *                is driven by (`mainClock.autoAdvance = false` means it only moves on
- *                explicit `advanceTimeBy` calls).
- * - `real`     – wall-clock milliseconds since the test body started.
- * - `loading`  – `holder.isLoading.value` at the checkpoint.
- * - `data`/`error` – the other fetch-state fields, to tell "settled" from "never ran".
- * - `requests` / `remote` / `hits` – holder.request() calls, requestFn executions, and
- *                the implied cache hits (requests - remote), which shows whether a
- *                scenario took the cache-hit path.
+ * 1. Checkpoint samples, taken before every assertion and after every clock advance:
+ *    `vclock` (`mainClock.currentTime`), wall-clock ms, `isLoading`/`data`/`error`,
+ *    request count / requestFn executions / implied cache hits.
+ * 2. Timer events emitted by `LoadingDelayTimerDebug`: schedule, cancel (with pending
+ *    flag), skip-superseded, skip-inactive, fire, cancel-after-assign. These expose the
+ *    internal state that the observable `isLoading` alone cannot distinguish.
+ *
+ * Every change of `isLoading` between two samples is additionally listed as a flip,
+ * so a timer that fires and resets between checkpoints is still visible.
  */
 private class LoadingDelayDiagnostics(private val scenario: String) {
     private val startNanos = System.nanoTime()
     private val requestCount = AtomicInteger(0)
-    private val samples = mutableListOf<String>()
+    private val entries = mutableListOf<Pair<Long, String>>()
+    private val flips = mutableListOf<String>()
+    private var lastLoading: Boolean? = null
+    private var timerEventCount = 0
+
+    private fun elapsedMs(): Long = (System.nanoTime() - startNanos) / 1_000_000
+
+    fun attachTimerDebug() {
+        LoadingDelayTimerDebug.listenerRef = ::onTimerEvent
+    }
 
     fun onRequest() {
         requestCount.incrementAndGet()
+    }
+
+    private fun onTimerEvent(event: String) {
+        val realMs = elapsedMs()
+        synchronized(entries) {
+            timerEventCount++
+            entries += realMs to "  {timer +${realMs}ms} $event"
+        }
     }
 
     fun record(
@@ -59,30 +73,40 @@ private class LoadingDelayDiagnostics(private val scenario: String) {
         holder: RequestHolder<String, Int>,
         remoteCalls: Int,
     ) {
-        val realMs = (System.nanoTime() - startNanos) / 1_000_000
+        val realMs = elapsedMs()
         val requests = requestCount.get()
-        samples +=
-            "  [$label] vclock=${virtualTimeMs}ms real=${realMs}ms " +
-            "loading=${holder.isLoading.value} data=${holder.data.value} " +
-            "error=${holder.error.value?.message ?: "null"} " +
-            "requests=$requests remote=$remoteCalls hits=${requests - remoteCalls}"
+        val loading = holder.isLoading.value
+        synchronized(entries) {
+            entries +=
+                realMs to
+                "  [$label] vclock=${virtualTimeMs}ms real=${realMs}ms " +
+                "loading=$loading data=${holder.data.value} " +
+                "error=${holder.error.value?.message ?: "null"} " +
+                "requests=$requests remote=$remoteCalls hits=${requests - remoteCalls}"
+            val previous = lastLoading
+            if (previous != null && previous != loading) {
+                flips += "  $label: loading $previous -> $loading (vclock=${virtualTimeMs}ms, real=${realMs}ms)"
+            }
+            lastLoading = loading
+        }
     }
 
     fun report(failedLabel: String, note: String): String =
-        buildString {
-            appendLine("Loading-delay diagnostics")
-            appendLine("scenario=$scenario")
-            appendLine("failed checkpoint=$failedLabel")
-            if (note.isNotEmpty()) appendLine("assertion=$note")
-            appendLine("timeline:")
-            samples.forEach { appendLine(it) }
+        synchronized(entries) {
+            buildString {
+                appendLine("Loading-delay diagnostics")
+                appendLine("scenario=$scenario")
+                appendLine("failed checkpoint=$failedLabel")
+                if (note.isNotEmpty()) appendLine("assertion=$note")
+                appendLine("timeline (merged, ordered by real ms):")
+                entries.sortedBy { it.first }.forEach { appendLine(it.second) }
+                appendLine("isLoading flips:")
+                if (flips.isEmpty()) appendLine("  (none observed)") else flips.forEach { appendLine(it) }
+                appendLine("timer events: $timerEventCount")
+            }
         }
 }
 
-/**
- * Records a timeline sample for [label], then asserts [condition]. On failure the
- * thrown message replaces the bare assert message with the full recorded timeline.
- */
 @OptIn(ExperimentalTestApi::class)
 private fun ComposeUiTest.checkpointDiag(
     label: String,
@@ -96,6 +120,45 @@ private fun ComposeUiTest.checkpointDiag(
     if (!condition) {
         throw AssertionError(diag.report(label, note))
     }
+}
+
+/** Advances the virtual clock, settles, then records a timeline sample. */
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.advance(
+    label: String,
+    diag: LoadingDelayDiagnostics,
+    holder: RequestHolder<String, Int>,
+    remoteCalls: Int,
+    ms: Long,
+) {
+    mainClock.advanceTimeBy(ms)
+    waitForIdle()
+    diag.record(label, mainClock.currentTime, holder, remoteCalls)
+}
+
+/** Advances one frame, settles, then records a timeline sample. */
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.advanceFrame(
+    label: String,
+    diag: LoadingDelayDiagnostics,
+    holder: RequestHolder<String, Int>,
+    remoteCalls: Int,
+) {
+    mainClock.advanceTimeByFrame()
+    waitForIdle()
+    diag.record(label, mainClock.currentTime, holder, remoteCalls)
+}
+
+/** Settles without changing the clock, then records a timeline sample. */
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.settle(
+    label: String,
+    diag: LoadingDelayDiagnostics,
+    holder: RequestHolder<String, Int>,
+    remoteCalls: Int,
+) {
+    waitForIdle()
+    diag.record(label, mainClock.currentTime, holder, remoteCalls)
 }
 
 class UseRequestLoadingDelayTest {
@@ -129,6 +192,7 @@ class UseRequestLoadingDelayTest {
     @Test
     fun stale_time_does_not_suppress_loading_without_cached_data() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("stale_time_does_not_suppress_loading_without_cached_data")
+        diag.attachTimerDebug()
         mainClock.autoAdvance = false
         val gate = CompletableDeferred<Unit>()
         val callCount = AtomicInteger(0)
@@ -149,15 +213,20 @@ class UseRequestLoadingDelayTest {
             Text("data=${holder.data.value} loading=${holder.isLoading.value}")
         }
 
-        waitForIdle()
+        settle("initial", diag, holder, callCount.get())
         runOnIdle {
             diag.onRequest()
             holder.request("abc")
-            assertFalse(holder.isLoading.value)
+            checkpointDiag(
+                "request-issued",
+                diag,
+                holder,
+                callCount.get(),
+                !holder.isLoading.value,
+                "loading must stay false immediately after request",
+            )
         }
-        mainClock.advanceTimeBy(1)
-        waitForIdle()
-
+        advance("after-request-1ms", diag, holder, callCount.get(), 1)
         checkpointDiag(
             "after-request-1ms",
             diag,
@@ -174,8 +243,7 @@ class UseRequestLoadingDelayTest {
             !holder.isLoading.value,
             "loading must stay false before loadingDelay elapses",
         )
-        mainClock.advanceTimeBy(220)
-        waitForIdle()
+        advance("after-220ms", diag, holder, callCount.get(), 220)
         checkpointDiag(
             "after-220ms",
             diag,
@@ -186,8 +254,7 @@ class UseRequestLoadingDelayTest {
         )
 
         gate.complete(Unit)
-        mainClock.advanceTimeBy(1)
-        waitForIdle()
+        advance("after-gate-complete", diag, holder, callCount.get(), 1)
         checkpointDiag("after-gate-complete", diag, holder, callCount.get(), holder.data.value == 3, "expected data=3")
         checkpointDiag(
             "after-gate-complete",
@@ -204,6 +271,7 @@ class UseRequestLoadingDelayTest {
     @Test
     fun cache_miss_respects_loading_delay() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("cache_miss_respects_loading_delay")
+        diag.attachTimerDebug()
         mainClock.autoAdvance = false
         val cacheKey = uniqueCacheKey("loading-delay-cache-miss")
         val gate = CompletableDeferred<Unit>()
@@ -226,15 +294,20 @@ class UseRequestLoadingDelayTest {
             Text("data=${holder.data.value} loading=${holder.isLoading.value}")
         }
 
-        waitForIdle()
+        settle("initial", diag, holder, callCount.get())
         runOnIdle {
             diag.onRequest()
             holder.request("abc")
-            assertFalse(holder.isLoading.value)
+            checkpointDiag(
+                "request-issued",
+                diag,
+                holder,
+                callCount.get(),
+                !holder.isLoading.value,
+                "loading must stay false immediately after request",
+            )
         }
-        mainClock.advanceTimeBy(1)
-        waitForIdle()
-
+        advance("after-request-1ms", diag, holder, callCount.get(), 1)
         checkpointDiag("after-request-1ms", diag, holder, callCount.get(), callCount.get() == 1, "expected one requestFn call")
         checkpointDiag(
             "after-request-1ms",
@@ -244,8 +317,7 @@ class UseRequestLoadingDelayTest {
             !holder.isLoading.value,
             "loading must stay false before loadingDelay elapses",
         )
-        mainClock.advanceTimeBy(220)
-        waitForIdle()
+        advance("after-220ms", diag, holder, callCount.get(), 220)
         checkpointDiag(
             "after-220ms",
             diag,
@@ -256,8 +328,7 @@ class UseRequestLoadingDelayTest {
         )
 
         gate.complete(Unit)
-        mainClock.advanceTimeBy(1)
-        waitForIdle()
+        advance("after-gate-complete", diag, holder, callCount.get(), 1)
         checkpointDiag("after-gate-complete", diag, holder, callCount.get(), holder.data.value == 3, "expected data=3")
         checkpointDiag("after-gate-complete", diag, holder, callCount.get(), !holder.isLoading.value)
         checkpointDiag("after-gate-complete", diag, holder, callCount.get(), holder.error.value == null, "expected error=null")
@@ -267,6 +338,7 @@ class UseRequestLoadingDelayTest {
     @Test
     fun changed_positive_delay_applies_with_stable_holder_and_controls() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("changed_positive_delay_applies_with_stable_holder_and_controls")
+        diag.attachTimerDebug()
         mainClock.autoAdvance = false
         val delay = mutableStateOf(2.seconds)
         val gate = CompletableDeferred<Unit>()
@@ -287,12 +359,11 @@ class UseRequestLoadingDelayTest {
             Text("data=${holder.data.value} loading=${holder.isLoading.value}")
         }
 
-        waitForIdle()
+        settle("initial", diag, holder, callCount.get())
         val initialHolder = holder
         val initialRequest = holder.request
         runOnIdle { delay.value = 150.milliseconds }
-        mainClock.advanceTimeByFrame()
-        waitForIdle()
+        advanceFrame("after-delay-change", diag, holder, callCount.get())
 
         checkpointDiag("after-delay-change", diag, holder, callCount.get(), initialHolder === holder, "holder identity must be stable")
         checkpointDiag(
@@ -307,13 +378,11 @@ class UseRequestLoadingDelayTest {
             diag.onRequest()
             initialRequest("abcd")
         }
-        mainClock.advanceTimeBy(1)
-        waitForIdle()
+        advance("after-request-1ms", diag, holder, callCount.get(), 1)
 
         checkpointDiag("after-request-1ms", diag, holder, callCount.get(), callCount.get() == 1, "expected one requestFn call")
         checkpointDiag("after-request-1ms", diag, holder, callCount.get(), !holder.isLoading.value)
-        mainClock.advanceTimeBy(170)
-        waitForIdle()
+        advance("after-170ms", diag, holder, callCount.get(), 170)
         checkpointDiag(
             "after-170ms",
             diag,
@@ -324,8 +393,7 @@ class UseRequestLoadingDelayTest {
         )
 
         gate.complete(Unit)
-        mainClock.advanceTimeBy(1)
-        waitForIdle()
+        advance("after-gate-complete", diag, holder, callCount.get(), 1)
         checkpointDiag("after-gate-complete", diag, holder, callCount.get(), holder.data.value == 4, "expected data=4")
         checkpointDiag(
             "after-gate-complete",
@@ -341,6 +409,7 @@ class UseRequestLoadingDelayTest {
     @Test
     fun fresh_cache_hit_never_leaves_a_delayed_loading_timer() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("fresh_cache_hit_never_leaves_a_delayed_loading_timer")
+        diag.attachTimerDebug()
         mainClock.autoAdvance = false
         val cacheKey = uniqueCacheKey("loading-delay-fresh-cache")
         val callCount = AtomicInteger(0)
@@ -361,13 +430,12 @@ class UseRequestLoadingDelayTest {
             Text("data=${holder.data.value} loading=${holder.isLoading.value}")
         }
 
-        waitForIdle()
+        settle("initial", diag, holder, callCount.get())
         runOnIdle {
             diag.onRequest()
             holder.request("abc")
         }
-        mainClock.advanceTimeBy(1)
-        waitForIdle()
+        advance("first-request", diag, holder, callCount.get(), 1)
         checkpointDiag("first-request", diag, holder, callCount.get(), callCount.get() == 1, "expected one requestFn call")
         checkpointDiag("first-request", diag, holder, callCount.get(), holder.data.value == 3, "expected data=3")
         checkpointDiag(
@@ -383,15 +451,14 @@ class UseRequestLoadingDelayTest {
             diag.onRequest()
             holder.request("abc")
         }
-        mainClock.advanceTimeBy(1)
-        waitForIdle()
+        advance("cache-hit-request", diag, holder, callCount.get(), 1)
         checkpointDiag("cache-hit-request", diag, holder, callCount.get(), callCount.get() == 1, "a fresh cache hit must not call requestFn")
         checkpointDiag("cache-hit-request", diag, holder, callCount.get(), !holder.isLoading.value)
 
         withContext(Dispatchers.Default) {
             Thread.sleep(850)
         }
-        waitForIdle()
+        settle("after-real-sleep-850ms", diag, holder, callCount.get())
 
         checkpointDiag(
             "after-real-sleep-850ms",
@@ -416,6 +483,7 @@ class UseRequestLoadingDelayTest {
     @Test
     fun cancel_clears_pending_delayed_loading() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("cancel_clears_pending_delayed_loading")
+        diag.attachTimerDebug()
         mainClock.autoAdvance = false
         val gate = CompletableDeferred<Unit>()
         val callCount = AtomicInteger(0)
@@ -435,20 +503,19 @@ class UseRequestLoadingDelayTest {
             Text("data=${holder.data.value} loading=${holder.isLoading.value}")
         }
 
-        waitForIdle()
+        settle("initial", diag, holder, callCount.get())
         runOnIdle {
             diag.onRequest()
             holder.request("abc")
         }
-        mainClock.advanceTimeBy(1)
-        waitForIdle()
+        advance("after-request-1ms", diag, holder, callCount.get(), 1)
         checkpointDiag("after-request-1ms", diag, holder, callCount.get(), callCount.get() == 1, "expected one requestFn call")
         runOnIdle { holder.cancel() }
 
         withContext(Dispatchers.Default) {
             Thread.sleep(200)
         }
-        waitForIdle()
+        settle("after-cancel-and-real-sleep", diag, holder, callCount.get())
 
         checkpointDiag("after-cancel-and-real-sleep", diag, holder, callCount.get(), !holder.isLoading.value)
         checkpointDiag("after-cancel-and-real-sleep", diag, holder, callCount.get(), holder.data.value == null, "expected data=null")
@@ -459,6 +526,7 @@ class UseRequestLoadingDelayTest {
     @Test
     fun disabling_delay_cancels_pending_timer_with_stable_controls() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("disabling_delay_cancels_pending_timer_with_stable_controls")
+        diag.attachTimerDebug()
         mainClock.autoAdvance = false
         val loadingDelay = mutableStateOf(150.milliseconds)
         val gates = listOf(CompletableDeferred<Unit>(), CompletableDeferred<Unit>())
@@ -479,7 +547,7 @@ class UseRequestLoadingDelayTest {
             Text("data=${holder.data.value} loading=${holder.isLoading.value}")
         }
 
-        waitForIdle()
+        settle("initial", diag, holder, callCount.get())
         val initialHolder = holder
         val initialRequest = holder.request
         val initialCancel = holder.cancel
@@ -487,23 +555,21 @@ class UseRequestLoadingDelayTest {
             diag.onRequest()
             initialRequest("abc")
         }
-        mainClock.advanceTimeBy(1)
-        waitForIdle()
+        advance("after-request-1ms", diag, holder, callCount.get(), 1)
         checkpointDiag("after-request-1ms", diag, holder, callCount.get(), callCount.get() == 1, "expected one requestFn call")
         checkpointDiag("after-request-1ms", diag, holder, callCount.get(), !holder.isLoading.value)
 
         runOnIdle { loadingDelay.value = Duration.ZERO }
-        mainClock.advanceTimeByFrame()
-        waitForIdle()
+        advanceFrame("after-disable-delay", diag, holder, callCount.get())
         checkpointDiag("after-disable-delay", diag, holder, callCount.get(), initialHolder === holder, "holder identity must be stable")
         checkpointDiag("after-disable-delay", diag, holder, callCount.get(), initialRequest === holder.request, "request must be stable")
         checkpointDiag("after-disable-delay", diag, holder, callCount.get(), initialCancel === holder.cancel, "cancel must be stable")
 
-        mainClock.advanceTimeBy(200)
+        advance("after-disable-200ms", diag, holder, callCount.get(), 200)
         withContext(Dispatchers.Default) {
             Thread.sleep(200)
         }
-        waitForIdle()
+        settle("after-disable-and-real-sleep", diag, holder, callCount.get())
         checkpointDiag(
             "after-disable-and-real-sleep",
             diag,
@@ -514,8 +580,7 @@ class UseRequestLoadingDelayTest {
         )
 
         gates[0].complete(Unit)
-        mainClock.advanceTimeBy(1)
-        waitForIdle()
+        advance("first-settled", diag, holder, callCount.get(), 1)
         checkpointDiag("first-settled", diag, holder, callCount.get(), holder.data.value == 3, "expected data=3")
         checkpointDiag("first-settled", diag, holder, callCount.get(), !holder.isLoading.value)
 
@@ -523,8 +588,7 @@ class UseRequestLoadingDelayTest {
             diag.onRequest()
             initialRequest("abcd")
         }
-        mainClock.advanceTimeBy(1)
-        waitForIdle()
+        advance("second-request", diag, holder, callCount.get(), 1)
         checkpointDiag("second-request", diag, holder, callCount.get(), callCount.get() == 2, "expected two requestFn calls")
         checkpointDiag(
             "second-request",
@@ -536,8 +600,7 @@ class UseRequestLoadingDelayTest {
         )
 
         gates[1].complete(Unit)
-        mainClock.advanceTimeBy(1)
-        waitForIdle()
+        advance("second-settled", diag, holder, callCount.get(), 1)
         checkpointDiag("second-settled", diag, holder, callCount.get(), holder.data.value == 4, "expected data=4")
         checkpointDiag("second-settled", diag, holder, callCount.get(), !holder.isLoading.value)
     }
@@ -546,6 +609,7 @@ class UseRequestLoadingDelayTest {
     @Test
     fun enabling_delay_keeps_inflight_request_and_applies_to_next_request() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("enabling_delay_keeps_inflight_request_and_applies_to_next_request")
+        diag.attachTimerDebug()
         mainClock.autoAdvance = false
         val loadingDelay = mutableStateOf(Duration.ZERO)
         val gates = listOf(CompletableDeferred<Unit>(), CompletableDeferred<Unit>())
@@ -566,28 +630,25 @@ class UseRequestLoadingDelayTest {
             Text("data=${holder.data.value} loading=${holder.isLoading.value}")
         }
 
-        waitForIdle()
+        settle("initial", diag, holder, callCount.get())
         val initialHolder = holder
         val initialRequest = holder.request
         runOnIdle {
             diag.onRequest()
             initialRequest("abc")
         }
-        mainClock.advanceTimeBy(1)
-        waitForIdle()
+        advance("first-request", diag, holder, callCount.get(), 1)
         checkpointDiag("first-request", diag, holder, callCount.get(), callCount.get() == 1, "expected one requestFn call")
         checkpointDiag("first-request", diag, holder, callCount.get(), holder.isLoading.value)
 
         runOnIdle { loadingDelay.value = 150.milliseconds }
-        mainClock.advanceTimeByFrame()
-        waitForIdle()
+        advanceFrame("after-enable-delay", diag, holder, callCount.get())
         checkpointDiag("after-enable-delay", diag, holder, callCount.get(), initialHolder === holder, "holder identity must be stable")
         checkpointDiag("after-enable-delay", diag, holder, callCount.get(), initialRequest === holder.request, "request must be stable")
         checkpointDiag("after-enable-delay", diag, holder, callCount.get(), holder.isLoading.value)
 
         gates[0].complete(Unit)
-        mainClock.advanceTimeBy(1)
-        waitForIdle()
+        advance("first-settled", diag, holder, callCount.get(), 1)
         checkpointDiag("first-settled", diag, holder, callCount.get(), holder.data.value == 3, "expected data=3")
         checkpointDiag("first-settled", diag, holder, callCount.get(), !holder.isLoading.value)
 
@@ -595,18 +656,15 @@ class UseRequestLoadingDelayTest {
             diag.onRequest()
             initialRequest("abcd")
         }
-        mainClock.advanceTimeBy(1)
-        waitForIdle()
+        advance("second-request-1ms", diag, holder, callCount.get(), 1)
         checkpointDiag("second-request-1ms", diag, holder, callCount.get(), callCount.get() == 2, "expected two requestFn calls")
         checkpointDiag("second-request-1ms", diag, holder, callCount.get(), !holder.isLoading.value)
 
-        mainClock.advanceTimeBy(170)
-        waitForIdle()
+        advance("second-request-170ms", diag, holder, callCount.get(), 170)
         checkpointDiag("second-request-170ms", diag, holder, callCount.get(), holder.isLoading.value)
 
         gates[1].complete(Unit)
-        mainClock.advanceTimeBy(1)
-        waitForIdle()
+        advance("second-settled", diag, holder, callCount.get(), 1)
         checkpointDiag("second-settled", diag, holder, callCount.get(), holder.data.value == 4, "expected data=4")
         checkpointDiag("second-settled", diag, holder, callCount.get(), !holder.isLoading.value)
     }
@@ -615,6 +673,7 @@ class UseRequestLoadingDelayTest {
     @Test
     fun slow_success_callback_cannot_reenable_loading_after_settlement() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("slow_success_callback_cannot_reenable_loading_after_settlement")
+        diag.attachTimerDebug()
         val callbackFinished = AtomicBoolean(false)
         lateinit var holder: RequestHolder<String, Int>
         setContent {
@@ -632,7 +691,7 @@ class UseRequestLoadingDelayTest {
             Text("data=${holder.data.value} loading=${holder.isLoading.value}")
         }
 
-        waitForIdle()
+        settle("initial", diag, holder, 1)
         runOnIdle {
             diag.onRequest()
             holder.request("abc")
@@ -646,7 +705,7 @@ class UseRequestLoadingDelayTest {
             waitForCondition { callbackFinished.get() },
             "Expected the success callback to finish",
         )
-        waitForIdle()
+        settle("after-callback", diag, holder, 1)
         checkpointDiag("after-callback", diag, holder, 1, holder.data.value == 3, "expected data=3")
         checkpointDiag(
             "after-callback",
@@ -663,6 +722,7 @@ class UseRequestLoadingDelayTest {
     @Test
     fun slow_error_callback_cannot_reenable_loading_after_settlement() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("slow_error_callback_cannot_reenable_loading_after_settlement")
+        diag.attachTimerDebug()
         val callbackFinished = AtomicBoolean(false)
         lateinit var holder: RequestHolder<String, Int>
         setContent {
@@ -680,7 +740,7 @@ class UseRequestLoadingDelayTest {
             Text("data=${holder.data.value} loading=${holder.isLoading.value}")
         }
 
-        waitForIdle()
+        settle("initial", diag, holder, 1)
         runOnIdle {
             diag.onRequest()
             holder.request("abc")
@@ -694,7 +754,7 @@ class UseRequestLoadingDelayTest {
             waitForCondition { callbackFinished.get() },
             "Expected the error callback to finish",
         )
-        waitForIdle()
+        settle("after-callback", diag, holder, 1)
         checkpointDiag("after-callback", diag, holder, 1, holder.data.value == null, "expected data=null")
         checkpointDiag(
             "after-callback",
@@ -718,6 +778,7 @@ class UseRequestLoadingDelayTest {
     @Test
     fun slow_finally_callback_cannot_reenable_loading_after_settlement() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("slow_finally_callback_cannot_reenable_loading_after_settlement")
+        diag.attachTimerDebug()
         val callbackFinished = AtomicBoolean(false)
         lateinit var holder: RequestHolder<String, Int>
         setContent {
@@ -735,7 +796,7 @@ class UseRequestLoadingDelayTest {
             Text("data=${holder.data.value} loading=${holder.isLoading.value}")
         }
 
-        waitForIdle()
+        settle("initial", diag, holder, 1)
         runOnIdle {
             diag.onRequest()
             holder.request("abc")
@@ -749,7 +810,7 @@ class UseRequestLoadingDelayTest {
             waitForCondition { callbackFinished.get() },
             "Expected the finally callback to finish",
         )
-        waitForIdle()
+        settle("after-callback", diag, holder, 1)
         checkpointDiag("after-callback", diag, holder, 1, holder.data.value == 3, "expected data=3")
         checkpointDiag(
             "after-callback",
