@@ -64,25 +64,7 @@ jobs:
                   fi
 
             - name: Verify release readiness
-              run: ./gradlew :hooks:verifyReleaseReadiness --no-daemon
-
-            - name: Verify tag matches VERSION_NAME
-              run: |
-                  tag_version="${GITHUB_REF_NAME#v}"
-                  version_name="$(sed -n 's/^VERSION_NAME=//p' gradle.properties | tr -d '\r' | head -n 1)"
-                  echo "Tag version:  ${tag_version}"
-                  echo "VERSION_NAME: ${version_name}"
-                  if [ -z "${version_name}" ]; then
-                      echo "::error::VERSION_NAME is missing from gradle.properties"
-                      exit 1
-                  fi
-                  if [ "${tag_version}" != "${version_name}" ]; then
-                      echo "::error::Tag ${GITHUB_REF_NAME} does not match VERSION_NAME=${version_name}. Bump VERSION_NAME before tagging."
-                      exit 1
-                  fi
-
-            - name: Verify release readiness
-              run: ./gradlew :hooks:verifyReleaseReadiness --no-daemon
+              run: ./gradlew :hooks:verifyReleaseReadiness :ai:verifyReleaseReadiness --no-daemon
 
             - name: Publish to MavenCentral
               run: |
