@@ -222,6 +222,12 @@ tasks.register("runQualityChecks") {
     )
 }
 
+tasks.register("verifyReleaseReadiness") {
+    group = "verification"
+    description = "Run quality checks and all tests before release."
+    dependsOn("runQualityChecks", "runCoverageChecks")
+}
+
 dokka {
     dokkaPublications.html {
         moduleName.set("ai")

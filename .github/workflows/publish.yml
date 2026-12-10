@@ -64,7 +64,7 @@ jobs:
                   fi
 
             - name: Verify release readiness
-              run: ./gradlew :hooks:verifyReleaseReadiness --no-daemon
+              run: ./gradlew :hooks:verifyReleaseReadiness :ai:verifyReleaseReadiness --no-daemon
 
             - name: Publish to MavenCentral
               run: |
