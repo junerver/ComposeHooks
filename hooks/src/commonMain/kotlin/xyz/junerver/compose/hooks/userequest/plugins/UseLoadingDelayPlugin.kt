@@ -8,7 +8,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import xyz.junerver.compose.hooks.userequest.Fetch
@@ -33,29 +32,6 @@ import xyz.junerver.compose.hooks.utils.asBoolean
   Email: junerver@gmail.com
   Version: v1.0
 */
-/**
- * Debug-only event channel for the loading-delay diagnostics tests.
- *
- * Production code never sets [listener], so every [emit] is a single null check.
- * Do not depend on it outside the experiment branch.
- */
-internal object LoadingDelayTimerDebug {
-    // atomicfu gives the field the cross-thread visibility that a plain var would lack
-    // on native/JS targets; the listener is set from the test thread and read from the
-    // coroutine running on a worker dispatcher.
-    private val listener = atomic<((String) -> Unit)?>(null)
-
-    internal var listenerRef: ((String) -> Unit)?
-        get() = listener.value
-        set(value) {
-            listener.value = value
-        }
-
-    internal fun emit(event: String) {
-        listener.value?.invoke(event)
-    }
-}
-
 internal class LoadingDelayTimer {
     private class ScheduledTask {
         var job: Job? = null
@@ -65,37 +41,21 @@ internal class LoadingDelayTimer {
 
     fun schedule(scope: CoroutineScope, delayDuration: Duration, block: suspend () -> Unit) {
         val task = ScheduledTask()
-        val previous = scheduledTask.getAndUpdate { task }
-        previous?.job?.cancel()
-        LoadingDelayTimerDebug.emit(
-            "schedule(task=${task.hashCode()}, delay=$delayDuration, replacedPending=${previous != null})",
-        )
+        scheduledTask.getAndUpdate { task }?.job?.cancel()
         val job = scope.launch {
             delay(delayDuration)
-            if (!scheduledTask.compareAndSet(task, null)) {
-                LoadingDelayTimerDebug.emit("skip-superseded(task=${task.hashCode()})")
-                return@launch
-            }
+            if (!scheduledTask.compareAndSet(task, null)) return@launch
             // CAS 成功后仍需复查协程活性：cancel() 可能恰好在 CAS 与 block() 之间标记取消，
             // 否则 loading=true 会在取消之后落地，导致 loading 永久卡住。
-            if (!isActive) {
-                LoadingDelayTimerDebug.emit("skip-inactive(task=${task.hashCode()})")
-                return@launch
-            }
-            LoadingDelayTimerDebug.emit("fire(task=${task.hashCode()})")
+            if (!isActive) return@launch
             block()
         }
         task.job = job
-        if (scheduledTask.value !== task) {
-            job.cancel()
-            LoadingDelayTimerDebug.emit("cancel-after-assign(task=${task.hashCode()})")
-        }
+        if (scheduledTask.value !== task) job.cancel()
     }
 
     fun cancel() {
-        val pending = scheduledTask.getAndUpdate { null }
-        pending?.job?.cancel()
-        LoadingDelayTimerDebug.emit("cancel(pending=${pending != null})")
+        scheduledTask.getAndUpdate { null }?.job?.cancel()
     }
 }
 

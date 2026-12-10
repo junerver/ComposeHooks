@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -48,30 +47,6 @@ import xyz.junerver.compose.hooks.utils.isNotNull
   Email: junerver@gmail.com
   Version: v1.0
 */
-/**
- * Debug-only event channel for the cache diagnostics tests.
- *
- * Distinguishes the three ways a request can avoid calling `requestFn`:
- * a fresh cache hit, a stale cache hit (which still re-requests), and in-flight
- * coalescing (a different owner reusing the registered Deferred). The previous
- * `requests - remoteCalls` metric could not tell a cache hit from coalescing.
- *
- * Production code never sets [listenerRef], so each emit is one null check.
- */
-internal object UseRequestCacheDebug {
-    private val listener = atomic<((String) -> Unit)?>(null)
-
-    internal var listenerRef: ((String) -> Unit)?
-        get() = listener.value
-        set(value) {
-            listener.value = value
-        }
-
-    internal fun emit(event: String) {
-        listener.value?.invoke(event)
-    }
-}
-
 private class CachePlugin<TParams, TData : Any> : Plugin<TParams, TData>() {
     lateinit var unSubscribeRef: MutableRef<(() -> Unit)?>
 
@@ -92,14 +67,6 @@ private class CachePlugin<TParams, TData : Any> : Plugin<TParams, TData>() {
                 override val onBefore: PluginOnBefore<TParams, TData>
                     get() = onBefore@{
                         val cacheData = getCache(cacheKey, it)
-                        UseRequestCacheDebug.emit(
-                            when {
-                                cacheData == null -> "cache-miss"
-                                staleTime == (-1).seconds || currentInstant - cacheData.time <= staleTime ->
-                                    "cache-hit-fresh"
-                                else -> "cache-hit-stale"
-                            },
-                        )
                         // 正在请求，啥也不做
                         if (!cacheData.asBoolean()) return@onBefore null
                         if (staleTime == (-1).seconds || currentInstant - cacheData.time <= staleTime) {
@@ -138,19 +105,9 @@ private class CachePlugin<TParams, TData : Any> : Plugin<TParams, TData>() {
                         // 先创建不执行请求函数的候选 Deferred，再通过原子注册选出唯一 winner。
                         val requestSupervisor = SupervisorJob(coroutineContext[Job])
                         val requestContext = requestSupervisor + coroutineContext.minusKey(Job)
-                        val candidate = async(requestContext, start = CoroutineStart.LAZY) {
-                            UseRequestCacheDebug.emit("remote-start")
-                            try {
-                                requestFn(param)
-                            } finally {
-                                UseRequestCacheDebug.emit("remote-end")
-                            }
-                        }
+                        val candidate = async(requestContext, start = CoroutineStart.LAZY) { requestFn(param) }
                         candidate.invokeOnCompletion { requestSupervisor.cancel() }
                         val servicePromise = acquireCacheDeferred(cacheKey, promiseOwner, version, candidate)
-                        UseRequestCacheDebug.emit(
-                            if (servicePromise === candidate) "request-owner" else "request-coalesced",
-                        )
                         if (servicePromise === candidate) {
                             candidate.start()
                         } else {

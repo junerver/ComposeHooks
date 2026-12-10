@@ -15,8 +15,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import xyz.junerver.compose.hooks.userequest.RequestHolder
-import xyz.junerver.compose.hooks.userequest.plugins.LoadingDelayTimerDebug
-import xyz.junerver.compose.hooks.userequest.plugins.UseRequestCacheDebug
 import xyz.junerver.compose.hooks.userequest.useRequest
 
 /*
@@ -32,12 +30,12 @@ import xyz.junerver.compose.hooks.userequest.useRequest
  *
  * Records two streams and prints them merged and ordered by wall-clock time:
  *
- * 1. Checkpoint samples, taken before every assertion and after every clock advance:
- *    `vclock` (`mainClock.currentTime`), wall-clock ms, `isLoading`/`data`/`error`,
- *    request count / requestFn executions / implied cache hits.
- * 2. Timer events emitted by `LoadingDelayTimerDebug`: schedule, cancel (with pending
- *    flag), skip-superseded, skip-inactive, fire, cancel-after-assign. These expose the
- *    internal state that the observable `isLoading` alone cannot distinguish.
+ * Checkpoint samples, taken before every assertion and after every clock advance:
+ * `vclock` (`mainClock.currentTime`), wall-clock ms, `isLoading`/`data`/`error`,
+ * `holder.request()` calls and `requestFn` executions. Cache hits and in-flight
+ * coalescing are both observable as "requestFn did not run again"; the two cases are
+ * told apart by the state at request time (settled data vs. an in-flight promise)
+ * in the individual tests, not by a production hook.
  *
  * Every change of `isLoading` between two samples is additionally listed as a flip,
  * so a timer that fires and resets between checkpoints is still visible.
@@ -48,49 +46,13 @@ private class LoadingDelayDiagnostics(private val scenario: String) {
     private val entries = mutableListOf<Pair<Long, String>>()
     private val flips = mutableListOf<String>()
     private var lastLoading: Boolean? = null
-    private var timerEventCount = 0
 
-    private val cacheHits = AtomicInteger(0)
-    private val cacheMisses = AtomicInteger(0)
-    private val coalesced = AtomicInteger(0)
-    private val remoteStarts = AtomicInteger(0)
-
-    val cacheHitCount: Int get() = cacheHits.get()
-    val cacheMissCount: Int get() = cacheMisses.get()
-    val coalescedCount: Int get() = coalesced.get()
-    val remoteStartCount: Int get() = remoteStarts.get()
     val flipCount: Int get() = synchronized(flips) { flips.size }
 
     private fun elapsedMs(): Long = (System.nanoTime() - startNanos) / 1_000_000
 
-    fun attachDebug() {
-        LoadingDelayTimerDebug.listenerRef = ::onTimerEvent
-        UseRequestCacheDebug.listenerRef = ::onCacheEvent
-    }
-
     fun onRequest() {
         requestCount.incrementAndGet()
-    }
-
-    private fun onTimerEvent(event: String) {
-        val realMs = elapsedMs()
-        synchronized(entries) {
-            timerEventCount++
-            entries += realMs to "  {timer +${realMs}ms} $event"
-        }
-    }
-
-    private fun onCacheEvent(event: String) {
-        when (event) {
-            "cache-hit-fresh", "cache-hit-stale" -> cacheHits.incrementAndGet()
-            "cache-miss" -> cacheMisses.incrementAndGet()
-            "request-coalesced" -> coalesced.incrementAndGet()
-            "remote-start" -> remoteStarts.incrementAndGet()
-        }
-        val realMs = elapsedMs()
-        synchronized(entries) {
-            entries += realMs to "  {cache +${realMs}ms} $event"
-        }
     }
 
     fun record(
@@ -108,9 +70,7 @@ private class LoadingDelayDiagnostics(private val scenario: String) {
                 "  [$label] vclock=${virtualTimeMs}ms real=${realMs}ms " +
                 "loading=$loading data=${holder.data.value} " +
                 "error=${holder.error.value?.message ?: "null"} " +
-                "requests=$requests remoteDeclared=$remoteCalls " +
-                "cacheHits=$cacheHitCount cacheMisses=$cacheMissCount " +
-                "coalesced=$coalescedCount remote=$remoteStartCount"
+                "requests=$requests remote=$remoteCalls"
             val previous = lastLoading
             if (previous != null && previous != loading) {
                 flips += "  $label: loading $previous -> $loading (vclock=${virtualTimeMs}ms, real=${realMs}ms)"
@@ -130,11 +90,6 @@ private class LoadingDelayDiagnostics(private val scenario: String) {
                 entries.sortedBy { it.first }.forEach { appendLine(it.second) }
                 appendLine("isLoading flips:")
                 if (flips.isEmpty()) appendLine("  (none observed)") else flips.forEach { appendLine(it) }
-                appendLine("timer events: $timerEventCount")
-                appendLine(
-                    "cache: hits=$cacheHitCount misses=$cacheMissCount " +
-                        "coalesced=$coalescedCount remoteStarts=$remoteStartCount",
-                )
             }
         }
 }
@@ -198,12 +153,11 @@ class UseRequestLoadingDelayTest {
         /**
          * Monotonic per-JVM counter for cache keys.
          *
-         * `System.currentTimeMillis()` was used here to build unique keys, but two
-         * test methods (or two runs of the same method) could land in the same
-         * millisecond, share a `CacheManager` entry and silently take the cache-hit
-         * path. That flip changes when `isLoading` becomes true and makes the
-         * virtual-clock assertions fail intermittently. A counter is unique for the
-         * whole test JVM, so a key never collides.
+         * Replaces `System.currentTimeMillis()`. The timestamp was never proven to
+         * cause the flake — different tests use different key prefixes, and each
+         * method runs once per Gradle JVM — so this is hardening, not a root-cause
+         * fix: a wall-clock value is simply an unnecessary source of variation.
+         * The counter is unique for the whole test JVM and clock-free.
          */
         private val cacheKeySequence = AtomicInteger(0)
 
@@ -230,7 +184,6 @@ class UseRequestLoadingDelayTest {
     @Test
     fun stale_time_does_not_suppress_loading_without_cached_data() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("stale_time_does_not_suppress_loading_without_cached_data")
-        diag.attachDebug()
         mainClock.autoAdvance = false
         val gate = CompletableDeferred<Unit>()
         val callCount = AtomicInteger(0)
@@ -309,7 +262,6 @@ class UseRequestLoadingDelayTest {
     @Test
     fun cache_miss_respects_loading_delay() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("cache_miss_respects_loading_delay")
-        diag.attachDebug()
         mainClock.autoAdvance = false
         val cacheKey = uniqueCacheKey("loading-delay-cache-miss")
         val gate = CompletableDeferred<Unit>()
@@ -376,7 +328,6 @@ class UseRequestLoadingDelayTest {
     @Test
     fun changed_positive_delay_applies_with_stable_holder_and_controls() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("changed_positive_delay_applies_with_stable_holder_and_controls")
-        diag.attachDebug()
         mainClock.autoAdvance = false
         val delay = mutableStateOf(2.seconds)
         val gate = CompletableDeferred<Unit>()
@@ -447,7 +398,6 @@ class UseRequestLoadingDelayTest {
     @Test
     fun fresh_cache_hit_never_leaves_a_delayed_loading_timer() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("fresh_cache_hit_never_leaves_a_delayed_loading_timer")
-        diag.attachDebug()
         mainClock.autoAdvance = false
         val cacheKey = uniqueCacheKey("loading-delay-fresh-cache")
         val callCount = AtomicInteger(0)
@@ -527,8 +477,8 @@ class UseRequestLoadingDelayTest {
             diag,
             holder,
             callCount.get(),
-            diag.cacheHitCount == 1 && diag.coalescedCount == 0 && diag.remoteStartCount == 1,
-            "expected exactly one cache hit, no coalescing, one remote call",
+            callCount.get() == 1 && holder.data.value == 3,
+            "the fresh cache hit must serve data without running requestFn again",
         )
         checkpointDiag("after-virtual-850ms", diag, holder, callCount.get(), holder.data.value == 3, "expected data=3")
         checkpointDiag(
@@ -543,9 +493,8 @@ class UseRequestLoadingDelayTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
-    fun cache_metrics_separate_fresh_hit_from_inflight_coalescing() = runComposeUiTest {
-        val diag = LoadingDelayDiagnostics("cache_metrics_separate_fresh_hit_from_inflight_coalescing")
-        diag.attachDebug()
+    fun fresh_hit_and_inflight_coalescing_are_observably_distinct() = runComposeUiTest {
+        val diag = LoadingDelayDiagnostics("fresh_hit_and_inflight_coalescing_are_observably_distinct")
         mainClock.autoAdvance = false
         val cacheKey = uniqueCacheKey("cache-metrics")
         val gate = CompletableDeferred<Unit>()
@@ -587,10 +536,15 @@ class UseRequestLoadingDelayTest {
             first.request("abc")
         }
         advance("first-request", diag, first, callCount.get(), 1)
-        checkpointDiag("first-request", diag, first, callCount.get(), callCount.get() == 1, "expected one requestFn call")
-        checkpointDiag("first-request", diag, first, callCount.get(), diag.cacheMissCount == 1, "first request must be a cache miss")
-        checkpointDiag("first-request", diag, first, callCount.get(), diag.coalescedCount == 0, "first request must own the promise")
-        checkpointDiag("first-request", diag, first, callCount.get(), diag.remoteStartCount == 1, "expected one remote start")
+        checkpointDiag("first-request", diag, first, callCount.get(), callCount.get() == 1, "the first request must run requestFn once")
+        checkpointDiag(
+            "first-request",
+            diag,
+            first,
+            callCount.get(),
+            first.data.value == null && first.isLoading.value,
+            "the first request must be a cache miss and in flight",
+        )
 
         runOnIdle {
             diag.onRequest()
@@ -602,26 +556,17 @@ class UseRequestLoadingDelayTest {
             diag,
             second,
             callCount.get(),
-            diag.coalescedCount == 1,
-            "a second holder requesting the same key in flight must coalesce",
+            second.isLoading.value && second.data.value == null,
+            "the second holder must be loading on the same in-flight promise (not a cache hit: no data yet)",
         )
         checkpointDiag(
             "coalesced-request",
             diag,
             second,
             callCount.get(),
-            diag.cacheHitCount == 0,
-            "coalescing must not be counted as a cache hit",
+            callCount.get() == 1,
+            "in-flight coalescing must not run requestFn again",
         )
-        checkpointDiag(
-            "coalesced-request",
-            diag,
-            second,
-            callCount.get(),
-            diag.remoteStartCount == 1,
-            "a coalesced request must not start a second remote call",
-        )
-        checkpointDiag("coalesced-request", diag, second, callCount.get(), callCount.get() == 1, "expected one requestFn call")
 
         gate.complete(Unit)
         advance("after-complete", diag, first, callCount.get(), 1)
@@ -638,34 +583,23 @@ class UseRequestLoadingDelayTest {
             diag,
             first,
             callCount.get(),
-            diag.cacheHitCount == 1,
-            "a fresh cache hit must be counted as a cache hit",
+            callCount.get() == 1,
+            "a fresh cache hit must not run requestFn again",
         )
         checkpointDiag(
             "fresh-cache-hit",
             diag,
             first,
             callCount.get(),
-            diag.coalescedCount == 1,
-            "a fresh cache hit must not be counted as coalescing",
+            first.data.value == 3 && !first.isLoading.value,
+            "a fresh cache hit must read settled data without loading (unlike coalescing, which has no data yet)",
         )
-        checkpointDiag(
-            "fresh-cache-hit",
-            diag,
-            first,
-            callCount.get(),
-            diag.remoteStartCount == 1,
-            "a fresh cache hit must not start a remote call",
-        )
-        checkpointDiag("fresh-cache-hit", diag, first, callCount.get(), callCount.get() == 1, "expected one requestFn call")
-        checkpointDiag("fresh-cache-hit", diag, first, callCount.get(), first.data.value == 3, "expected data=3")
     }
 
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun cache_request_failure_counts_a_miss_and_one_remote_call() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("cache_request_failure_counts_a_miss_and_one_remote_call")
-        diag.attachDebug()
         mainClock.autoAdvance = false
         val cacheKey = uniqueCacheKey("cache-failure")
         val callCount = AtomicInteger(0)
@@ -694,10 +628,14 @@ class UseRequestLoadingDelayTest {
         advance("after-failure-settled", diag, holder, callCount.get(), 100)
 
         checkpointDiag("after-failure", diag, holder, callCount.get(), callCount.get() == 1, "expected one requestFn call")
-        checkpointDiag("after-failure", diag, holder, callCount.get(), diag.cacheMissCount == 1, "a failed request is a cache miss")
-        checkpointDiag("after-failure", diag, holder, callCount.get(), diag.cacheHitCount == 0, "a failed request must not count as a hit")
-        checkpointDiag("after-failure", diag, holder, callCount.get(), diag.coalescedCount == 0, "no coalescing without a second holder")
-        checkpointDiag("after-failure", diag, holder, callCount.get(), diag.remoteStartCount == 1, "expected one remote start")
+        checkpointDiag(
+            "after-failure",
+            diag,
+            holder,
+            callCount.get(),
+            holder.data.value == null,
+            "a failed request must not populate the cache",
+        )
         checkpointDiag(
             "after-failure",
             diag,
@@ -713,7 +651,6 @@ class UseRequestLoadingDelayTest {
     @Test
     fun inflight_coalesced_failure_propagates_to_both_holders() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("inflight_coalesced_failure_propagates_to_both_holders")
-        diag.attachDebug()
         mainClock.autoAdvance = false
         val cacheKey = uniqueCacheKey("cache-coalesced-failure")
         val gate = CompletableDeferred<Unit>()
@@ -759,17 +696,21 @@ class UseRequestLoadingDelayTest {
             second.request("abc")
         }
         advance("coalesced-request", diag, second, callCount.get(), 1)
-        checkpointDiag("coalesced-request", diag, second, callCount.get(), diag.coalescedCount == 1, "expected coalescing")
-        checkpointDiag("coalesced-request", diag, second, callCount.get(), diag.remoteStartCount == 1, "expected one remote start")
+        checkpointDiag(
+            "coalesced-request",
+            diag,
+            second,
+            callCount.get(),
+            second.isLoading.value && second.data.value == null,
+            "the second holder must join the in-flight promise",
+        )
         checkpointDiag("coalesced-request", diag, second, callCount.get(), callCount.get() == 1, "expected one requestFn call")
 
         gate.complete(Unit)
         advance("after-failure", diag, first, callCount.get(), 1)
         advance("after-failure-settled", diag, first, callCount.get(), 100)
 
-        checkpointDiag("after-failure", diag, first, callCount.get(), diag.cacheHitCount == 0, "a failed request must not count as a hit")
-        checkpointDiag("after-failure", diag, first, callCount.get(), diag.coalescedCount == 1, "coalescing count must stay 1")
-        checkpointDiag("after-failure", diag, first, callCount.get(), diag.remoteStartCount == 1, "expected one remote start")
+        checkpointDiag("after-failure", diag, first, callCount.get(), callCount.get() == 1, "the shared failure must not re-run requestFn")
         checkpointDiag(
             "after-failure",
             diag,
@@ -792,9 +733,8 @@ class UseRequestLoadingDelayTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
-    fun retry_after_failure_is_a_cache_miss_with_a_new_remote_call() = runComposeUiTest {
-        val diag = LoadingDelayDiagnostics("retry_after_failure_is_a_cache_miss_with_a_new_remote_call")
-        diag.attachDebug()
+    fun retry_after_failure_reissues_the_request() = runComposeUiTest {
+        val diag = LoadingDelayDiagnostics("retry_after_failure_reissues_the_request")
         mainClock.autoAdvance = false
         val cacheKey = uniqueCacheKey("cache-retry-after-failure")
         val attempt = AtomicInteger(0)
@@ -822,20 +762,23 @@ class UseRequestLoadingDelayTest {
             holder.request("abc")
         }
         advance("first-failure", diag, holder, callCount.get(), 1)
+        checkpointDiag("first-failure", diag, holder, callCount.get(), callCount.get() == 1, "expected one requestFn call")
         checkpointDiag("first-failure", diag, holder, callCount.get(), holder.error.value?.message == "boom", "expected failure")
-        checkpointDiag("first-failure", diag, holder, callCount.get(), diag.cacheMissCount == 1, "first attempt is a miss")
-        checkpointDiag("first-failure", diag, holder, callCount.get(), diag.remoteStartCount == 1, "expected one remote start")
+        checkpointDiag("first-failure", diag, holder, callCount.get(), holder.data.value == null, "a failure must not populate the cache")
 
         runOnIdle {
             diag.onRequest()
             holder.request("abc")
         }
         advance("retry", diag, holder, callCount.get(), 1)
-        checkpointDiag("retry", diag, holder, callCount.get(), callCount.get() == 2, "retry must run requestFn again")
-        checkpointDiag("retry", diag, holder, callCount.get(), diag.cacheMissCount == 2, "retry after a failure must be a cache miss")
-        checkpointDiag("retry", diag, holder, callCount.get(), diag.cacheHitCount == 0, "retry must not reuse a hit")
-        checkpointDiag("retry", diag, holder, callCount.get(), diag.coalescedCount == 0, "retry must not be coalesced")
-        checkpointDiag("retry", diag, holder, callCount.get(), diag.remoteStartCount == 2, "retry must start a new remote call")
+        checkpointDiag(
+            "retry",
+            diag,
+            holder,
+            callCount.get(),
+            callCount.get() == 2,
+            "a retry after failure must run requestFn again (nothing was cached)",
+        )
         checkpointDiag("retry", diag, holder, callCount.get(), holder.data.value == 3, "retry must populate data")
         checkpointDiag("retry", diag, holder, callCount.get(), holder.error.value == null, "a successful retry must clear the error")
         checkpointDiag("retry", diag, holder, callCount.get(), !holder.isLoading.value)
@@ -845,7 +788,6 @@ class UseRequestLoadingDelayTest {
     @Test
     fun cancel_clears_pending_delayed_loading() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("cancel_clears_pending_delayed_loading")
-        diag.attachDebug()
         mainClock.autoAdvance = false
         val gate = CompletableDeferred<Unit>()
         val callCount = AtomicInteger(0)
@@ -903,7 +845,6 @@ class UseRequestLoadingDelayTest {
     @Test
     fun disabling_delay_cancels_pending_timer_with_stable_controls() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("disabling_delay_cancels_pending_timer_with_stable_controls")
-        diag.attachDebug()
         mainClock.autoAdvance = false
         val loadingDelay = mutableStateOf(150.milliseconds)
         val gates = listOf(CompletableDeferred<Unit>(), CompletableDeferred<Unit>())
@@ -1001,7 +942,6 @@ class UseRequestLoadingDelayTest {
     @Test
     fun enabling_delay_keeps_inflight_request_and_applies_to_next_request() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("enabling_delay_keeps_inflight_request_and_applies_to_next_request")
-        diag.attachDebug()
         mainClock.autoAdvance = false
         val loadingDelay = mutableStateOf(Duration.ZERO)
         val gates = listOf(CompletableDeferred<Unit>(), CompletableDeferred<Unit>())
@@ -1065,7 +1005,6 @@ class UseRequestLoadingDelayTest {
     @Test
     fun slow_success_callback_cannot_reenable_loading_after_settlement() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("slow_success_callback_cannot_reenable_loading_after_settlement")
-        diag.attachDebug()
         val callbackFinished = AtomicBoolean(false)
         lateinit var holder: RequestHolder<String, Int>
         setContent {
@@ -1127,7 +1066,6 @@ class UseRequestLoadingDelayTest {
     @Test
     fun slow_error_callback_cannot_reenable_loading_after_settlement() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("slow_error_callback_cannot_reenable_loading_after_settlement")
-        diag.attachDebug()
         val callbackFinished = AtomicBoolean(false)
         lateinit var holder: RequestHolder<String, Int>
         setContent {
@@ -1196,7 +1134,6 @@ class UseRequestLoadingDelayTest {
     @Test
     fun slow_finally_callback_cannot_reenable_loading_after_settlement() = runComposeUiTest {
         val diag = LoadingDelayDiagnostics("slow_finally_callback_cannot_reenable_loading_after_settlement")
-        diag.attachDebug()
         val callbackFinished = AtomicBoolean(false)
         lateinit var holder: RequestHolder<String, Int>
         setContent {
