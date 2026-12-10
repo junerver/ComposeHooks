@@ -210,9 +210,15 @@ class UseRequestLoadingDelayTest {
         private fun uniqueCacheKey(prefix: String): String = "$prefix-${cacheKeySequence.incrementAndGet()}"
     }
 
-    private suspend fun waitForCondition(maxAttempts: Int = 80, delayMs: Long = 20, condition: () -> Boolean): Boolean {
+    private suspend fun waitForCondition(
+        sample: (() -> Unit)? = null,
+        maxAttempts: Int = 80,
+        delayMs: Long = 20,
+        condition: () -> Boolean,
+    ): Boolean {
         repeat(maxAttempts) {
             if (condition()) return true
+            sample?.invoke()
             withContext(Dispatchers.Default) {
                 Thread.sleep(delayMs)
             }
@@ -868,14 +874,29 @@ class UseRequestLoadingDelayTest {
         checkpointDiag("after-request-1ms", diag, holder, callCount.get(), callCount.get() == 1, "expected one requestFn call")
         runOnIdle { holder.cancel() }
 
-        withContext(Dispatchers.Default) {
-            Thread.sleep(200)
-        }
-        settle("after-cancel-and-real-sleep", diag, holder, callCount.get())
+        // E1 B arm: the 150ms delayed timer must already be cancelled by the cancel
+        // call, so advancing 200ms of virtual time must NOT flip loading.
+        advance("after-cancel-200ms", diag, holder, callCount.get(), 200)
 
-        checkpointDiag("after-cancel-and-real-sleep", diag, holder, callCount.get(), !holder.isLoading.value)
-        checkpointDiag("after-cancel-and-real-sleep", diag, holder, callCount.get(), holder.data.value == null, "expected data=null")
-        checkpointDiag("after-cancel-and-real-sleep", diag, holder, callCount.get(), holder.error.value == null, "expected error=null")
+        checkpointDiag(
+            "after-cancel-200ms",
+            diag,
+            holder,
+            callCount.get(),
+            mainClock.currentTime >= 200L,
+            "the virtual clock must actually advance",
+        )
+        checkpointDiag(
+            "after-cancel-200ms",
+            diag,
+            holder,
+            callCount.get(),
+            diag.flipCount == 0,
+            "cancel must have dropped the pending timer — no delayed loading may fire",
+        )
+        checkpointDiag("after-cancel-200ms", diag, holder, callCount.get(), !holder.isLoading.value)
+        checkpointDiag("after-cancel-200ms", diag, holder, callCount.get(), holder.data.value == null, "expected data=null")
+        checkpointDiag("after-cancel-200ms", diag, holder, callCount.get(), holder.error.value == null, "expected error=null")
     }
 
     @OptIn(ExperimentalTestApi::class)
@@ -922,12 +943,27 @@ class UseRequestLoadingDelayTest {
         checkpointDiag("after-disable-delay", diag, holder, callCount.get(), initialCancel === holder.cancel, "cancel must be stable")
 
         advance("after-disable-200ms", diag, holder, callCount.get(), 200)
-        withContext(Dispatchers.Default) {
-            Thread.sleep(200)
-        }
-        settle("after-disable-and-real-sleep", diag, holder, callCount.get())
         checkpointDiag(
-            "after-disable-and-real-sleep",
+            "after-disable-200ms",
+            diag,
+            holder,
+            callCount.get(),
+            diag.flipCount == 0,
+            "disabling loadingDelay must cancel the pending timer — advancing past 150ms must not flip loading",
+        )
+
+        advance("after-disable-400ms", diag, holder, callCount.get(), 200)
+        checkpointDiag(
+            "after-disable-400ms",
+            diag,
+            holder,
+            callCount.get(),
+            mainClock.currentTime >= 400L,
+            "the virtual clock must actually advance",
+        )
+        checkpointDiag("after-disable-400ms", diag, holder, callCount.get(), diag.flipCount == 0, "no delayed loading may fire after disable")
+        checkpointDiag(
+            "after-disable-400ms",
             diag,
             holder,
             callCount.get(),
@@ -1058,11 +1094,23 @@ class UseRequestLoadingDelayTest {
             diag,
             holder,
             1,
-            waitForCondition { callbackFinished.get() },
+            waitForCondition(
+                sample = { diag.record("polling-during-callback", mainClock.currentTime, holder, 1) },
+            ) { callbackFinished.get() },
             "Expected the success callback to finish",
         )
         settle("after-callback", diag, holder, 1)
-        checkpointDiag("after-callback", diag, holder, 1, holder.data.value == 3, "expected data=3")
+        // Harness fact (observed): the blocking callback runs synchronously on the
+        // main thread, so autoAdvance cannot advance the virtual clock while it
+        // sleeps — the 50ms delayed timer never expires and must not fire.
+        checkpointDiag(
+            "after-callback",
+            diag,
+            holder,
+            1,
+            diag.flipCount == 0,
+            "the delayed loading timer must never fire: the blocking callback freezes the virtual clock and settlement cancels it",
+        )
         checkpointDiag(
             "after-callback",
             diag,
@@ -1071,6 +1119,7 @@ class UseRequestLoadingDelayTest {
             !holder.isLoading.value,
             "A settled success must remain non-loading",
         )
+        checkpointDiag("after-callback", diag, holder, 1, holder.data.value == 3, "expected data=3")
         checkpointDiag("after-callback", diag, holder, 1, holder.error.value == null, "expected error=null")
     }
 
@@ -1107,10 +1156,23 @@ class UseRequestLoadingDelayTest {
             diag,
             holder,
             1,
-            waitForCondition { callbackFinished.get() },
+            waitForCondition(
+                sample = { diag.record("polling-during-callback", mainClock.currentTime, holder, 1) },
+            ) { callbackFinished.get() },
             "Expected the error callback to finish",
         )
         settle("after-callback", diag, holder, 1)
+        // Harness fact (observed): the blocking callback runs synchronously on the
+        // main thread, so autoAdvance cannot advance the virtual clock while it
+        // sleeps — the 50ms delayed timer never expires and must not fire.
+        checkpointDiag(
+            "after-callback",
+            diag,
+            holder,
+            1,
+            diag.flipCount == 0,
+            "the delayed loading timer must never fire: the blocking callback freezes the virtual clock and settlement cancels it",
+        )
         checkpointDiag("after-callback", diag, holder, 1, holder.data.value == null, "expected data=null")
         checkpointDiag(
             "after-callback",
@@ -1163,10 +1225,23 @@ class UseRequestLoadingDelayTest {
             diag,
             holder,
             1,
-            waitForCondition { callbackFinished.get() },
+            waitForCondition(
+                sample = { diag.record("polling-during-callback", mainClock.currentTime, holder, 1) },
+            ) { callbackFinished.get() },
             "Expected the finally callback to finish",
         )
         settle("after-callback", diag, holder, 1)
+        // Harness fact (observed): the blocking callback runs synchronously on the
+        // main thread, so autoAdvance cannot advance the virtual clock while it
+        // sleeps — the 50ms delayed timer never expires and must not fire.
+        checkpointDiag(
+            "after-callback",
+            diag,
+            holder,
+            1,
+            diag.flipCount == 0,
+            "the delayed loading timer must never fire: the blocking callback freezes the virtual clock and settlement cancels it",
+        )
         checkpointDiag("after-callback", diag, holder, 1, holder.data.value == 3, "expected data=3")
         checkpointDiag(
             "after-callback",
