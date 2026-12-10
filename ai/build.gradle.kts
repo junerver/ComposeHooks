@@ -15,6 +15,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.maven.publish)
     alias(libs.plugins.kover)
+    alias(libs.plugins.dokka)
 }
 
 kotlin {
@@ -206,4 +207,24 @@ tasks.register("runCoverageChecks") {
     group = "verification"
     description = "Run tests and validate minimum code coverage baseline."
     dependsOn("allTests", "koverXmlReport", "verifyCoverageBaseline")
+}
+
+tasks.register("runQualityChecks") {
+    group = "verification"
+    description = "Run static checks for main and test sources across targets."
+    dependsOn(
+        "lintKotlinCommonMain",
+        "lintKotlinAndroidMain",
+        "lintKotlinDesktopMain",
+        "lintKotlinWasmJsMain",
+        "lintKotlinIosMain",
+        "lintKotlinCommonTest",
+    )
+}
+
+dokka {
+    dokkaPublications.html {
+        moduleName.set("ai")
+        suppressInheritedMembers.set(true)
+    }
 }

@@ -38,6 +38,12 @@ google-services.json
 # Android Profiling
 *.hprof
 
+# GitHub Pages build output
+_site/
+
+# Generated API reference (built by the Docs workflow, published to Pages)
+docs/api/
+
 /.kotlin/
 /app/src/commonMain/kotlin/xyz/junerver/composehooks/secret.kt
 docs/blog/**

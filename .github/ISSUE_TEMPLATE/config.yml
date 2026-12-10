@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or usage help
+    url: https://github.com/junerver/ComposeHooks/discussions
+    about: Ask questions and share ideas in Discussions.
+  - name: Security vulnerability
+    url: https://github.com/junerver/ComposeHooks/security/advisories/new
+    about: Report security problems privately, never in a public issue.

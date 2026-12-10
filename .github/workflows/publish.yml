@@ -26,24 +26,45 @@ jobs:
               uses: actions/checkout@v4
 
             - name: Validate Gradle Wrapper
-              uses: gradle/wrapper-validation-action@v3
+              uses: gradle/actions/wrapper-validation@v6
 
             - name: Set up JDK 21
-              uses: actions/setup-java@v4
+              uses: actions/setup-java@v6
               with:
                   distribution: 'zulu'
                   java-version: 21
 
             - name: Setup Gradle
-              uses: gradle/actions/setup-gradle@v4
+              uses: gradle/actions/setup-gradle@v6
 
-            - name: Cache Build Tooling
+            # setup-gradle caches Gradle User Home (~/.gradle); the Kotlin/Native
+            # toolchain and prebuilt libraries live in ~/.konan and are not part
+            # of that cache, so keep a separate entry for it.
+            - name: Cache Kotlin/Native toolchain
               uses: actions/cache@v4
               with:
-                  path: |
-                      ~/.gradle/caches
-                      ~/.konan
-                  key: ${{ runner.os }}-gradle-${{ hashFiles('*.gradle.kts') }}
+                  path: ~/.konan
+                  key: ${{ runner.os }}-konan-${{ hashFiles('gradle/libs.versions.toml') }}
+                  restore-keys: |
+                      ${{ runner.os }}-konan-
+
+            - name: Verify tag matches VERSION_NAME
+              run: |
+                  tag_version="${GITHUB_REF_NAME#v}"
+                  version_name="$(sed -n 's/^VERSION_NAME=//p' gradle.properties | tr -d '\r' | head -n 1)"
+                  echo "Tag version:  ${tag_version}"
+                  echo "VERSION_NAME: ${version_name}"
+                  if [ -z "${version_name}" ]; then
+                      echo "::error::VERSION_NAME is missing from gradle.properties"
+                      exit 1
+                  fi
+                  if [ "${tag_version}" != "${version_name}" ]; then
+                      echo "::error::Tag ${GITHUB_REF_NAME} does not match VERSION_NAME=${version_name}. Bump VERSION_NAME before tagging."
+                      exit 1
+                  fi
+
+            - name: Verify release readiness
+              run: ./gradlew :hooks:verifyReleaseReadiness --no-daemon
 
             - name: Verify tag matches VERSION_NAME
               run: |
