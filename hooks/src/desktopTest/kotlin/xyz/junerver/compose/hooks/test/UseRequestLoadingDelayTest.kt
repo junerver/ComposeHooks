@@ -59,6 +59,7 @@ private class LoadingDelayDiagnostics(private val scenario: String) {
     val cacheMissCount: Int get() = cacheMisses.get()
     val coalescedCount: Int get() = coalesced.get()
     val remoteStartCount: Int get() = remoteStarts.get()
+    val flipCount: Int get() = synchronized(flips) { flips.size }
 
     private fun elapsedMs(): Long = (System.nanoTime() - startNanos) / 1_000_000
 
@@ -486,22 +487,46 @@ class UseRequestLoadingDelayTest {
         checkpointDiag("cache-hit-request", diag, holder, callCount.get(), callCount.get() == 1, "a fresh cache hit must not call requestFn")
         checkpointDiag("cache-hit-request", diag, holder, callCount.get(), !holder.isLoading.value)
 
-        withContext(Dispatchers.Default) {
-            Thread.sleep(850)
-        }
-        settle("after-real-sleep-850ms", diag, holder, callCount.get())
+        // E1 B arm: advance the virtual clock instead of sleeping in real time. The
+        // delayed timer runs on `rememberCoroutineScope()`, so only `mainClock` can
+        // move it; a real sleep cannot settle any delayed-loading state.
+        advance("virtual-850ms", diag, holder, callCount.get(), 850)
 
         checkpointDiag(
-            "after-real-sleep-850ms",
+            "after-virtual-850ms",
+            diag,
+            holder,
+            callCount.get(),
+            mainClock.currentTime >= 880L,
+            "the virtual clock must actually advance past the 700ms delay",
+        )
+        checkpointDiag(
+            "after-virtual-850ms",
             diag,
             holder,
             callCount.get(),
             !holder.isLoading.value,
             "A fresh cache hit must not leave a delayed loading timer",
         )
-        checkpointDiag("after-real-sleep-850ms", diag, holder, callCount.get(), holder.data.value == 3, "expected data=3")
         checkpointDiag(
-            "after-real-sleep-850ms",
+            "after-virtual-850ms",
+            diag,
+            holder,
+            callCount.get(),
+            diag.flipCount == 0,
+            "isLoading must never flip in the fresh-cache scenario",
+        )
+        checkpointDiag(
+            "after-virtual-850ms",
+            diag,
+            holder,
+            callCount.get(),
+            diag.cacheHitCount == 1 && diag.coalescedCount == 0 && diag.remoteStartCount == 1,
+            "expected exactly one cache hit, no coalescing, one remote call",
+        )
+        checkpointDiag("after-virtual-850ms", diag, holder, callCount.get(), holder.data.value == 3, "expected data=3")
+        checkpointDiag(
+            "after-virtual-850ms",
             diag,
             holder,
             callCount.get(),
