@@ -141,7 +141,7 @@ Releases are published to Maven Central by the `Publish` workflow (`.github/work
 
 1. Bump `VERSION_NAME` in `gradle.properties` and merge the release commit to `master`.
 2. Create and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-3. The workflow verifies the tag against `VERSION_NAME`, runs `:hooks:verifyReleaseReadiness`, then publishes the `hooks` and `ai` modules.
+3. The workflow verifies the tag against `VERSION_NAME`, runs `:hooks:verifyReleaseReadiness` and `:ai:verifyReleaseReadiness`, then publishes the `hooks` and `ai` modules.
 4. The publishing switches (`mavenCentralPublishing`, `signAllPublications`, `mavenCentralAutomaticPublishing`) are `false` by default in `gradle.properties`. The workflow enables them with `-P` flags plus the repository secrets; local publishing requires opting in explicitly.
 
 ## Development Guidelines
