@@ -64,5 +64,8 @@ jobs:
       - name: Grant gradlew execute permission
         run: chmod +x ./gradlew
 
+      # `:hooks:build` pulls in `check`, which re-runs the whole test suite on a
+      # second runner. That duplicate run adds CPU contention without adding
+      # signal — `tests` already gates the suite. Build artifacts only here.
       - name: Build library
-        run: ./gradlew :hooks:build --no-daemon
+        run: ./gradlew :hooks:assemble --no-daemon

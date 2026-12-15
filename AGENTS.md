@@ -43,7 +43,8 @@ app/src/
 ```bash
 # 构建
 ./gradlew build
-./gradlew :hooks:build       # 仅构建库
+./gradlew :hooks:build       # 构建库（含 check，会跑测试）
+./gradlew :hooks:assemble    # 仅打包产物，不跑测试
 
 # 格式化代码 (提交前必须运行)
 ./gradlew formatKotlin
@@ -98,7 +99,7 @@ Indent with four spaces and keep Kotlin lines under 140 characters as enforced b
 
 ## Testing Guidelines
 
-Add shared coverage in `hooks/src/commonTest/kotlin` with `kotlin.test` and `kotlinx.coroutines.test`; desktop-only verifications belong in `hooks/src/desktopTest`; wasmJs target coverage lives in `hooks/src/wasmJsTest` (it inherits commonTest and adds a smoke test for createStore/reducer/combineStores/middleware). UI behavior should use Compose testing APIs in the relevant platform source set. Run `./gradlew :hooks:check` before opening a PR, and complement feature work with focused tests. Android instrumentation lives in `hooks/src/androidInstrumentedTest` and can be executed on a device or emulator via `./gradlew :hooks:connectedDebugAndroidTest`. The CI workflow (`.github/workflows/ci.yml`) gates merges on `:hooks:runQualityChecks`, `:hooks:runCoverageChecks`, and `:hooks:build`.
+Add shared coverage in `hooks/src/commonTest/kotlin` with `kotlin.test` and `kotlinx.coroutines.test`; desktop-only verifications belong in `hooks/src/desktopTest`; wasmJs target coverage lives in `hooks/src/wasmJsTest` (it inherits commonTest and adds a smoke test for createStore/reducer/combineStores/middleware). UI behavior should use Compose testing APIs in the relevant platform source set. Run `./gradlew :hooks:check` before opening a PR, and complement feature work with focused tests. Android instrumentation lives in `hooks/src/androidInstrumentedTest` and can be executed on a device or emulator via `./gradlew :hooks:connectedDebugAndroidTest`. The CI workflow (`.github/workflows/ci.yml`) gates merges on `:hooks:runQualityChecks`, `:hooks:runCoverageChecks`, and `:hooks:assemble`. The build job uses `assemble` on purpose: `:hooks:build` also depends on `check`, which would re-run the whole test suite on a second runner and add CPU contention without extra signal.
 
 ### TDD Practice Requirements
 
