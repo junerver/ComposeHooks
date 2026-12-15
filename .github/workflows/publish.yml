@@ -41,7 +41,7 @@ jobs:
             # toolchain and prebuilt libraries live in ~/.konan and are not part
             # of that cache, so keep a separate entry for it.
             - name: Cache Kotlin/Native toolchain
-              uses: actions/cache@v4
+              uses: actions/cache@v6
               with:
                   path: ~/.konan
                   key: ${{ runner.os }}-konan-${{ hashFiles('gradle/libs.versions.toml') }}
