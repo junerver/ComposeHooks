@@ -103,8 +103,16 @@ private class CachePlugin<TParams, TData : Any> : Plugin<TParams, TData>() {
                         }
 
                         // 先创建不执行请求函数的候选 Deferred，再通过原子注册选出唯一 winner。
-                        val requestSupervisor = SupervisorJob(coroutineContext[Job])
-                        val requestContext = requestSupervisor + coroutineContext.minusKey(Job)
+                        //
+                        // 共享请求必须跑在 useRequest 所在的协程（fetch.scope）中，而不是插件自身的
+                        // Dispatchers.Default：未配置 cacheKey 时 _runAsync 本就在调用者协程里执行
+                        // requestFn，这里换成插件作用域会让「配置了 cacheKey」的请求整体换到另一个
+                        // 线程池执行，而状态提交与 loading 延迟定时器仍留在 fetch.scope。两个调度器
+                        // 各跑一半，请求体的启动与落定不再受调用方（含 Compose 测试的虚拟时钟）驱动，
+                        // 只能靠真实线程调度赛跑，于是同一组断言会随机失败。
+                        val callerContext = fetch.scope.coroutineContext
+                        val requestSupervisor = SupervisorJob(callerContext[Job])
+                        val requestContext = requestSupervisor + callerContext.minusKey(Job)
                         val candidate = async(requestContext, start = CoroutineStart.LAZY) { requestFn(param) }
                         candidate.invokeOnCompletion { requestSupervisor.cancel() }
                         val servicePromise = acquireCacheDeferred(cacheKey, promiseOwner, version, candidate)
